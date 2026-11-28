@@ -455,7 +455,7 @@ flowchart TD
 Set-Cookie: webauthn_attestation_session=<セッション ID>; HttpOnly; Secure; SameSite=Strict; Max-Age=300; Path=/
 ~~~
 
-{/* { "id": "spec-attestation-result", "dependencies": ["pol-store-only-on-attestation-success", "spec-webauthn", "spec-subjects-table", "spec-passkeys-table", "spec-recovery-codes-table", "spec-recovery-code-format", "spec-recovery-codes-table"] */}
+{/* { "id": "spec-attestation-result", "dependencies": ["pol-store-only-on-attestation-success", "spec-webauthn", "spec-subjects-table", "spec-passkeys-table", "spec-recovery-codes-table", "spec-recovery-code-format"] } */}
 ### 6.2 アテステーション結果受理エンドポイント
 
 ~~~
@@ -787,7 +787,7 @@ Set-Cookie: __Host-refresh_token=; HttpOnly; Secure; SameSite=Strict; Max-Age=0;
 
 リフレッシュの場合とは異なり、リフレッシュトークン以前に発行されたことは要求しない。
 
-{/* { "id": "spec-recovery", "dependencies": ["pol-recovery", "pol-recovery-not-restricted", "pol-recovery-code-ephemeral", "spec-rcat", "spec-recovery-codes-table", "spec-session-id", "spec-kvs-session-keys", "spec-refresh-token", "spec-recovery-codes-table", "spec-recovery-codes-table", "spec-rt-current", "spec-rt-delivery"] */}
+{/* { "id": "spec-recovery", "dependencies": ["pol-recovery", "pol-recovery-not-restricted", "pol-recovery-code-ephemeral", "spec-rcat", "spec-recovery-codes-table", "spec-session-id", "spec-kvs-session-keys", "spec-refresh-token", "spec-rt-current", "spec-rt-delivery"] } */}
 ### 6.8 リカバリーコードによる認証エンドポイント
 
 ~~~
@@ -852,7 +852,7 @@ AND revoked_at IS NULL;
 
 リフレッシュトークンは `Set-Cookie` ヘッダーで返す。
 
-{/* { "id": "spec-recovery-codes-reissue", "dependencies": ["spec-at", "spec-recovery-codes-table", "spec-recovery-code-format", "spec-recovery-codes-table"] */}
+{/* { "id": "spec-recovery-codes-reissue", "dependencies": ["spec-at", "spec-recovery-codes-table", "spec-recovery-code-format"] } */}
 ### 6.9 リカバリーコード再発行エンドポイント
 
 ~~~
@@ -1340,7 +1340,7 @@ HEXPIREAT sessions:{sub} <new_rt_exp + 1m> FIELDS 1 <sid>
 
 ## 8. 監査ログ
 
-{/* { "id": "spec-audit-events", "dependencies": ["pol-audit-gdpr"] } */}
+{/* { "id": "spec-audit-events", "dependencies": ["prem-gdpr-ip-personal-data"] } */}
 ### 8.1 記録対象イベント
 
 認証サービスは、以下のイベントを記録する。監査ログは改竄検知可能な append-only ストリームとして保持し、タイムスタンプは UTC で記録する。
@@ -1468,7 +1468,7 @@ UUID は、RFC 9562 §4 で hex-and-dash 文字列形式で表すことが推奨
 
 同一サイトでなければ、リフレッシュトークン (`SameSite=Strict` Cookie) が付加されず、*リフレッシュ* (`POST /refresh`) や*失効* (`POST /revoke`) が機能しなくなる。
 
-{/* { "id": "why-code-hash-sha256", "dependencies": ["spec-recovery-codes-table", "spec-recovery-code-format"] */}
+{/* { "id": "why-code-hash-sha256", "dependencies": ["spec-recovery-codes-table", "spec-recovery-code-format"] } */}
 #### `code_hash` に SHA-256 を用いる理由
 
 リカバリーコードは 128 ビット以上のエントロピーを持つため、仮に DB がダンプされたとしても、総当たり攻撃には平均 2¹²⁷ 回の試行を要する。これは現在最速の ASIC (Antminer S23 Hyd 3U; 1160 TH/S) を 100 万台並列しても、平均約 46 億 5000 万年かかる計算となる。
@@ -1549,7 +1549,7 @@ Active スロットと Retired スロットの鍵はいずれも、同一の認�
 {/* TODO: 文章が変 */}
 緊急ローテーションで古い鍵を JWKS から外しても、機能サービスのキャッシュに古い鍵が残っている間は、その鍵で署名されたトークンが受け入れられる。鍵が漏洩している場合、攻撃者は有効期限を自由に決めたトークンを作れるため、受け入れられる期間は、トークンの有効期限ではなく、キャッシュの寿命で決まる。また、既知の `kid` では再取得が起きないため、最大寿命がなければ、古い鍵は受け入れられつづける。
 
-{/* { "id": "", "dependencies": ["spec-jwks-cache", "spec-rotation-emergency"] } */}
+{/* { "id": "", "dependencies": ["spec-jwks-cache", "spec-rotation-emergency", "spec-rotation-routine"] } */}
 #### JWKS のキャッシュの最大寿命の上限をリフレッシュトークンの有効期限とする理由
 
 JWKS のキャッシュの最大寿命の上限にリフレッシュトークンの有効期限を採用するのは、緊急ローテーションが、古い鍵を削除可能時刻まで残す通常のローテーションよりも早く、古い鍵の受け入れを終えるようにするため。
@@ -1637,12 +1637,12 @@ JWKS のキャッシュの最大寿命の上限にリフレッシュトークン
 
 失効と保存が別の操作だと、途中で失敗したときに、利用者の未使用のリカバリーコードがすべて失効し、新しいコードが保存されない状態になりうる。
 
-{/* { "id": "" } */}
+{/* { "id": "why-at-accepted-after-rt", "dependencies": ["spec-refresh", "spec-refresh-at-iat"] } */}
 #### 認証トークンの受け入れをリフレッシュトークンの受け入れよりも後で行う理由
 
 認証トークンの期限切れはリフレッシュによって解消されることがある。
 
-{/* { "id": "why-", "dependencies": ["spec-passkeys-revoke", "spec-sessions-revoke", "spec-sessions-revoke-all"] } */}
+{/* { "id": "why-elevation-check-last", "dependencies": ["spec-passkeys-revoke", "spec-sessions-revoke", "spec-sessions-revoke-all"] } */}
 #### 昇格認証の必要性の判定を最後に行う理由
 
 昇格認証の必要性
