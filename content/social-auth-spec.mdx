@@ -95,10 +95,10 @@ slug: social-auth
 | `used_at`    | timestamptz | 使用日時 (NULL: 未使用)                      |
 | `revoked_at` | timestamptz | 失効日時 (NULL: 有効)                        |
 
-リカバリーコードは登録時に 10 個発行される。各リカバリーコードは一度しか使用できない。
+リカバリーコードは登録時に10個発行される。各リカバリーコードは一度しか使用できない。
 
 {/* { "id": "spec-recovery-code-format", "dependencies": ["prin-encoding-by-use"] } */}
-リカバリーコードは 128 ビット以上のエントロピーを持つ CSPRNG で生成される。表示形式は **base32** (パディングなし) を用いる。
+リカバリーコードは128ビット以上のエントロピーを持つ CSPRNG で生成される。表示形式は **base32** (パディングなし) を用いる。
 
 ### 3.2 インメモリ KVS
 
@@ -119,7 +119,7 @@ slug: social-auth
 
 セッション ID は、*アサーション結果受理* (`POST /assertion/result`) 成功時、および*リカバリーコードによる認証* (`POST /recovery`) 成功時に発行され、リフレッシュトークンの一部として配信される。同一の主体が確立したセッションであっても、別々に確立されたセッションは異なるセッション ID を持つ。セッション ID はセッションを通じて一定であり、リフレッシュ時に引き継がれる。
 
-セッション ID は 128 ビット以上のエントロピーを持つ CSPRNG で生成される。表示形式は base64url を用いる。
+セッション ID は128ビット以上のエントロピーを持つ CSPRNG で生成される。表示形式は base64url を用いる。
 
 {/* { "id": "spec-sessions-index", "dependencies": ["spec-kvs-session-keys", "spec-session-id", "pol-recovery-not-restricted", "spec-passkeys-table"] } */}
 #### セッションの索引 (`sessions`)
@@ -146,9 +146,9 @@ slug: social-auth
 
 | トークン                      | 有効期限 |
 | ----------------------------- | -------- |
-| 通常の認証トークン (AT)       | 5 分     |
-| リカバリー認証トークン (RCAT) | 5 分     |
-| リフレッシュトークン (RT)     | 1 日     |
+| 通常の認証トークン (AT)       | 5分      |
+| リカバリー認証トークン (RCAT) | 5分      |
+| リフレッシュトークン (RT)     | 1日      |
 
 {/* { "id": "spec-jws-compact", "dependencies": ["spec-token-kinds"] } */}
 JWS は JWS Compact Serialization (RFC 7515) の形式とする。
@@ -158,7 +158,7 @@ JWS は JWS Compact Serialization (RFC 7515) の形式とする。
 
 認証トークンは**認証事実**を表現する。
 
-*アサーション結果受理* (`POST /assertion/result`)、*リフレッシュ* (`POST /refresh`)、および*リカバリーコードによる認証* (`POST /recovery`) の結果として発行される。有効期限は 5 分間とする。
+*アサーション結果受理* (`POST /assertion/result`)、*リフレッシュ* (`POST /refresh`)、および*リカバリーコードによる認証* (`POST /recovery`) の結果として発行される。有効期限は5分間とする。
 {/* 認証トークンの有効期限は、認証要素 (認証器、リフレッシュトークンまたはリカバリーコード) の認証力の減衰に対する許容時間窓として機能する。 */}
 
 #### ヘッダー
@@ -270,8 +270,8 @@ flowchart TD
     N30 --> |&quot;none&quot; でない| N40{alg が署名アルゴリズムの名称と一致するか}
     N40 --> |不一致| ERR3([401 Unauthorized])
     N40 --> |一致| N50{typ が AT/RCAT のものか}
-    N50 --> |非 AT| ERR4([400 Bad Request])
-    N50 --> |AT| N60{exp が期限内か}
+    N50 --> |AT/RCAT でない| ERR4([400 Bad Request])
+    N50 --> |AT/RCAT| N60{exp が期限内か}
     N60 --> |期限切れ| ERR5([401 Unauthorized])
     N60 --> |期限内| N70{sub が RT と一致するか}
     N70 --> |不一致| ERR6([401 Unauthorized])
@@ -328,7 +328,7 @@ flowchart TD
     N30 --> |&quot;none&quot; でない| N40{alg が署名アルゴリズムの名称と一致するか}
     N40 --> |不一致| ERR3([403 Forbidden])
     N40 --> |一致| N50{typ が RT のものか}
-    N50 --> |非 RT| ERR4([403 Forbidden])
+    N50 --> |RT でない| ERR4([403 Forbidden])
     N50 --> |RT| N60{exp が期限内か}
     N60 --> |期限切れ| ERR5([403 Forbidden])
     N60 --> |期限内| N70[/"rt:{sub}:{sid} を取得"/]
@@ -352,7 +352,7 @@ flowchart TD
 
 | スロット名  | 説明                                                                                                                      |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------- |
-| **Active**  | 現在、トークンの署名・検証に使用している鍵。秘密鍵、公開鍵、アルゴリズムの3つ組を保持する。同時に 1 組存在する。          |
+| **Active**  | 現在、トークンの署名・検証に使用している鍵。秘密鍵、公開鍵、アルゴリズムの3つ組を保持する。同時に1組存在する。            |
 | **Retired** | 過去、トークンの署名に使用していた鍵。公開鍵、アルゴリズム、削除可能日時の3つ組のリストを保持する。同時に複数存在しうる。 |
 
 アルゴリズムは鍵の種類から自動的に導出せず、明示的に指定する。
@@ -378,7 +378,7 @@ flowchart TD
 
 削除可能日時はガベージコレクションのための値であり、鍵の失効時刻ではない。削除可能日時を迎えるまでは鍵 A の公開鍵を JWKS のレスポンスに含め続けなければならない。
 
-手順 1 の直後、一時的に鍵 A が Active スロットと Retired スロットの両方に存在するタイミングがあるが、JWKS エンドポイントは両スロットの公開鍵を返す。このとき、同じ鍵が重複して含まれてもよいし、重複排除されていてもよい。
+手順1の直後、一時的に鍵 A が Active スロットと Retired スロットの両方に存在するタイミングがあるが、JWKS エンドポイントは両スロットの公開鍵を返す。このとき、同じ鍵が重複して含まれてもよいし、重複排除されていてもよい。
 
 {/* { "id": "spec-rotation-emergency", "dependencies": ["spec-stateless-token", "spec-key-slots"] } */}
 #### 5.2.2 緊急ローテーション
@@ -481,7 +481,7 @@ flowchart TD
     N10 --> N20[[受信したアテステーション署名の検証]]
     N20 --> |失敗| ERR1([403 Forbidden])
     N20 --> |成功| N25[(主体とパスキーを RDB に保存)]
-    N25 --> N30{{リカバリーコードを 10 個生成}}
+    N25 --> N30{{リカバリーコードを10個生成}}
     N30 --> N35[("リカバリーコードのハッシュを RDB に保存")]
     N35 --> N40{{リカバリーコードを応答コンテントに付加}}
     N40 --> N50([201 Created])
@@ -664,8 +664,8 @@ flowchart TD
     subgraph SG3A["現行トークンの差し替え"]
         N140[/"発行した RT のハッシュを rt:{sub}:{sid} に記録"/]
         N140 --> N150[/"消費した RT のハッシュを rt_spent:{sub}:{sid} に追加"/]
-        N150 --> N160[/"rt_spent:{sub}:{sid} の TTL を発行した RT の exp より 1 分長く設定"/]
-        N160 --> N165[/"sessions:{sub} の sid のフィールドの TTL を発行した RT の exp より 1 分長く設定"/]
+        N150 --> N160[/"rt_spent:{sub}:{sid} の TTL を発行した RT の exp より1分長く設定"/]
+        N160 --> N165[/"sessions:{sub} の sid のフィールドの TTL を発行した RT の exp より1分長く設定"/]
     end
 
     N165 --> N170{競合が発生したか}
@@ -710,7 +710,7 @@ EXPIREAT rt_spent:{sub}:{sid} <old_rt_exp + 1m>
 {/* MARK: Reviewed Above */}
 
 {/* TODO: 理由を Appendix B に移す */}
-- `SET` と `ZADD` は原子的に行う。有効期限内のリフレッシュトークンのハッシュは、`rt:{sub}:{sid}` と `rt_spent:{sub}:{sid}` を合わせて、常にちょうど 1 つ保持される。
+- `SET` と `ZADD` は原子的に行う。有効期限内のリフレッシュトークンのハッシュは、`rt:{sub}:{sid}` と `rt_spent:{sub}:{sid}` を合わせて、常にちょうど1つ保持される。
 - `SET` と `EXPIREAT` は原子的に行う。`rt_spent:{sub}:{sid}` は、現行トークンが有効である間、使用済みトークンとして検出すべきリフレッシュトークンのハッシュを保持する。
 - `ZADD` と `EXPIREAT` は当然原子的に行う。
 
@@ -741,7 +741,7 @@ EXPIREAT rt_spent:{sub}:{sid} <old_rt_exp + 1m>
 POST /revoke
 ~~~
 
-認証トークンとリフレッシュトークンを受け取り、リフレッシュトークンに対応する KVS エントリを削除する。認証トークンはステートレスであるため、発行済みのものは最大 5 分間行使できる。
+認証トークンとリフレッシュトークンを受け取り、リフレッシュトークンに対応する KVS エントリを削除する。認証トークンはステートレスであるため、発行済みのものは最大5分間行使できる。
 
 #### リクエスト
 
@@ -780,7 +780,7 @@ Set-Cookie: __Host-refresh_token=; HttpOnly; Secure; SameSite=Strict; Max-Age=0;
 
 認証トークンとリフレッシュトークンの `sub` が一致しない場合、セッションには何もせず、`200 OK` を返す。
 {/* TODO: これは理由 */}
-{/* この場合、`POST /refresh` が失敗し、クライアントは RT を用いた再認証ができない。認証トークンの有効期限 (最大 5 分) が切れた時点で認証は自然に終了する。 */}
+{/* この場合、`POST /refresh` が失敗し、クライアントは RT を用いた再認証ができない。認証トークンの有効期限 (最大5分) が切れた時点で認証は自然に終了する。 */}
 
 {/* { "id": "spec-revoke-at-role", "dependencies": ["spec-refresh-at-role", "spec-refresh-at-iat", "pol-revoke-no-authorization"] } */}
 #### 認証トークンの役割
@@ -814,13 +814,13 @@ POST /recovery
 ~~~mermaid
 flowchart TD
     N10([POST /recovery 受信])
-    N10 --> N15{recovery_code のパッドビットが 0 か}
-    N15 --> |非 0| ERR1([401 Unauthorized])
+    N10 --> N15{recovery_code のパッドビットが0か}
+    N15 --> |0でない| ERR1([401 Unauthorized])
     N15 --> |0| N20[(recovery_codes を recovery_code のハッシュで検索)]
     N20 --> |存在しない| ERR2([401 Unauthorized])
     N20 --> |存在する| N30[(未使用かつ有効なら used_at を記録)]
-    N30 --> |更新 0 行| ERR3([401 Unauthorized])
-    N30 --> |更新 1 行| N45[sid を生成]
+    N30 --> |更新0行| ERR3([401 Unauthorized])
+    N30 --> |更新1行| N45[sid を生成]
     N45 --> N50[RCAT と RT を発行]
     N50 --> N55[/"発行した RT のハッシュを rt:{sub}:{sid} に保存"/]
     N55 --> N60{{RCAT を応答コンテントに付加}}
@@ -829,7 +829,7 @@ flowchart TD
 ~~~
 
 {/* { "id": "spec-recovery-code-trailing-bits", "dependencies": ["spec-recovery-code-format", "spec-recovery"] } */}
-`recovery_code` (base32) のパッドビット (RFC 4648 §3.5) が 0 に設定されていない場合、認証を拒否する。
+`recovery_code` (base32) のパッドビット (RFC 4648 §3.5) が0に設定されていない場合、認証を拒否する。
 
 {/* { "id": "spec-recovery-consume", "dependencies": ["spec-recovery-codes-table"] } */}
 リカバリーコードの消費 (`used_at` の確認と記録) は**単一の原子操作**として実行する。
@@ -861,7 +861,7 @@ AND revoked_at IS NULL;
 POST /recoveryCodes/reissue
 ~~~
 
-認証トークンを検証し、既存の未使用リカバリーコードを失効したうえで、新たに 10 個のリカバリーコードを発行する。このエンドポイントは AT セッションでのみ受け付ける。
+認証トークンを検証し、既存の未使用リカバリーコードを失効したうえで、新たに10個のリカバリーコードを発行する。このエンドポイントは AT セッションでのみ受け付ける。
 
 #### リクエスト
 
@@ -876,7 +876,7 @@ flowchart TD
     N10([POST /recoveryCodes/reissue 受信])
     N10 --> N20[["AT 受け入れ\n(署名, typ, exp)"]]
     N20 --> N40[(未使用のリカバリーコードの失効日時を記録)]
-    N40 --> N50{{リカバリーコードを 10 個生成}}
+    N40 --> N50{{リカバリーコードを10個生成}}
     N50 --> N60[(新しいリカバリーコードのハッシュを RDB に保存)]
     N60 --> N70{{リカバリーコードを応答コンテントに付加}}
     N70 --> N80([200 OK])
@@ -1018,7 +1018,7 @@ flowchart TD
     N50 --> N60([204 No Content])
 ~~~
 
-主体が持つ最後の 1 件のパスキーは失効させられない。
+主体が持つ最後の1件のパスキーは失効させられない。
 
 #### レスポンス
 
@@ -1262,7 +1262,7 @@ flowchart TD
 値
 : 現在有効なリフレッシュトークンの SHA-256 ハッシュ (base64)
 
-TTL はリフレッシュトークンの `exp` よりも 1 分長く設定する。セッションストア上の TTL はガベージコレクションのための値であり、トークンの有効期限ではない。トークンの有効期限はトークンの `exp` で表現されている。
+TTL はリフレッシュトークンの `exp` よりも1分長く設定する。セッションストア上の TTL はガベージコレクションのための値であり、トークンの有効期限ではない。トークンの有効期限はトークンの `exp` で表現されている。
 
 {/* { "id": "spec-rt-spent", "dependencies": ["spec-refresh-token"] } */}
 ### 7.2 使用済みトークン (再利用検知用)
@@ -1274,7 +1274,7 @@ TTL はリフレッシュトークンの `exp` よりも 1 分長く設定する
 : Sorted Set
 
 スコア
-: 各リフレッシュトークンの `exp` より 1 分長い値 (NumericDate)
+: 各リフレッシュトークンの `exp` より1分長い値 (NumericDate)
 
 メンバー
 : 使用済みリフレッシュトークンの SHA-256 ハッシュ (base64)
@@ -1288,7 +1288,7 @@ TTL はリフレッシュトークンの `exp` よりも 1 分長く設定する
 ZADD rt_spent:{sub}:{sid} <old_rt_exp + 1m> <old_rt_hash>
 ~~~
 
-Sorted Set の TTL (`EXPIREAT`) は現行トークンの `exp` よりも 1 分長く設定し、トークンを差し替えるたびに更新する。現行トークンと同じく、TTL はガベージコレクションのための値である。この TTL は、Sorted Set 内の最大スコア、すなわち直近に追加したメンバーのスコアと常に同期させる。
+Sorted Set の TTL (`EXPIREAT`) は現行トークンの `exp` よりも1分長く設定し、トークンを差し替えるたびに更新する。現行トークンと同じく、TTL はガベージコレクションのための値である。この TTL は、Sorted Set 内の最大スコア、すなわち直近に追加したメンバーのスコアと常に同期させる。
 {/* TODO: 2文目の主張が不明 */}
 `EXPIREAT` は独自のマージンを持つのではなく、このスコアのマージンにそのまま追従する。
 
@@ -1338,7 +1338,7 @@ HEXPIREAT sessions:{sub} <rt_exp + 1m> FIELDS 1 <sid>
 HEXPIREAT sessions:{sub} <new_rt_exp + 1m> FIELDS 1 <sid>
 ~~~
 
-フィールドの TTL (`HEXPIREAT`) はセッションの有効期限、すなわち現行トークンの `exp` よりも 1 分長く設定し、リフレッシュのたびに更新する。現行トークン、使用済みトークンと同じく、TTL はガベージコレクションのための値であり、セッションの有効期限ではない。セッションの有効期限は現行トークンの `exp` で表現されている。
+フィールドの TTL (`HEXPIREAT`) はセッションの有効期限、すなわち現行トークンの `exp` よりも1分長く設定し、リフレッシュのたびに更新する。現行トークン、使用済みトークンと同じく、TTL はガベージコレクションのための値であり、セッションの有効期限ではない。セッションの有効期限は現行トークンの `exp` で表現されている。
 
 ## 8. 監査ログ
 
@@ -1370,7 +1370,7 @@ HEXPIREAT sessions:{sub} <new_rt_exp + 1m> FIELDS 1 <sid>
 - IP アドレスは個人データである。 {/* { "id": "prem-gdpr-ip-personal-data" } */}
 - パスキーは個人情報にあたる可能性がある。 {/* { "id": "prem-passkey-may-be-personal-data" } */}
 - TCP 接続元の IP アドレスが実クライアントのものとは限らない。 {/* { "id": "prem-tcp-source-not-client" } */}
-- メモリダンプやプロセス侵害など、鍵漏洩を引き起こす典型的な事象は、ある特定の 1 つの鍵ではなく、その時点でメモリ上に存在する鍵をまとめて暴露する。 {/* { "id": "prem-leak-exposes-all-keys" } */}
+- メモリダンプやプロセス侵害など、鍵漏洩を引き起こす典型的な事象は、ある特定の一つの鍵ではなく、その時点でメモリ上に存在する鍵をまとめて暴露する。 {/* { "id": "prem-leak-exposes-all-keys" } */}
 - ユーザーは UUID を記憶しない。 {/* { "id": "prem-uuid-not-memorized" } */}
 - 認証サービスと機能サービスの間のシステム時刻のずれは、クロックスキューが実用上の問題にならない程度に小さい。 {/* { "id": "prem-time-variance-low" } */}
 - 要求がネットワーク障害の影響を受けたり、レート制限によって拒否されたりすることなく、エンドポイントの処理を開始できる状態になったとき、要求がエンドポイントに到達したと見做す。 {/* { "id": "prem-reach-endpoint" } */}
@@ -1394,7 +1394,7 @@ HEXPIREAT sessions:{sub} <new_rt_exp + 1m> FIELDS 1 <sid>
 : 同一サイトでなければ、リフレッシュトークン (`SameSite=Strict` Cookie) が付加されず、*リフレッシュ* (`POST /refresh`) や*失効* (`POST /revoke`) が機能しなくなる。
 
 `code_hash` に SHA-256 を用いる理由 {/* { "id": "why-code-hash-sha256", "dependencies": ["spec-recovery-codes-table", "spec-recovery-code-format"] } */}
-: リカバリーコードは 128 ビット以上のエントロピーを持つため、仮に DB がダンプされたとしても、総当たり攻撃には平均 2¹²⁷ 回の試行を要する。これは現在最速の ASIC (Antminer S23 Hyd 3U; 1160 TH/S) を 100 万台並列しても、平均約 46 億 5000 万年かかる計算となる。
+: リカバリーコードは128ビット以上のエントロピーを持つため、仮に DB がダンプされたとしても、総当たり攻撃には平均 2¹²⁷ 回の試行を要する。これは現在最速の ASIC (Antminer S23 Hyd 3U; 1160 TH/S) を100万台並列しても、平均約46億5,000万年かかる計算となる。
 
 `code_hash` が一意性制約を持つ理由 {/* { "id": "why-code-hash-unique", "dependencies": ["spec-recovery-codes-table", "spec-subject-id-not-memorized"] } */}
 : ユーザーは主体の ID を記憶していないため、リカバリーコードを消費する際に、主体の ID を入力として受け取れない。そのため、`code_hash` のみを検索キーとしてレコードを特定する必要があり、`code_hash` は一意性制約を持つ。
@@ -1424,11 +1424,11 @@ HEXPIREAT sessions:{sub} <new_rt_exp + 1m> FIELDS 1 <sid>
 削除可能日時まで鍵 A の公開鍵を含め続ける理由 {/* { "id": "why-retired-key-retention", "dependencies": ["spec-rotation-routine"] } */}
 : 有効期限内のトークンはすべて鍵 A で検証可能である必要があるため。
 
-削除可能日時の算式に、リフレッシュトークンの有効期限・認証トークンの有効期限・1 分を含める理由 {/* { "id": "why-deletable-at-terms", "dependencies": ["spec-rotation-routine"] } */}
+削除可能日時の算式に、リフレッシュトークンの有効期限・認証トークンの有効期限・1分を含める理由 {/* { "id": "why-deletable-at-terms", "dependencies": ["spec-rotation-routine"] } */}
 : {/* TODO */}
 
 削除する鍵を限定したローテーション手順を規定しない理由 {/* { "id": "why-no-partial-rotation", "dependencies": ["spec-rotation-emergency", "spec-key-slots", "prem-leak-exposes-all-keys"] } */}
-: Active スロットと Retired スロットの鍵はいずれも、同一の認証サービスプロセスのメモリ上に保持されている ([5.1 鍵スロットの構成](#51-鍵スロットの構成)) ところ、鍵漏洩を引き起こす典型的な事象は、その時点でメモリ上に存在する鍵をまとめて暴露する。したがって、漏洩範囲が特定の 1 つの鍵に限定できるという前提を置くことはできないため、削除する鍵を限定したローテーション手順は規定しない。
+: Active スロットと Retired スロットの鍵はいずれも、同一の認証サービスプロセスのメモリ上に保持されている ([5.1 鍵スロットの構成](#51-鍵スロットの構成)) ところ、鍵漏洩を引き起こす典型的な事象は、その時点でメモリ上に存在する鍵をまとめて暴露する。したがって、漏洩範囲が特定の一つの鍵に限定できるという前提を置くことはできないため、削除する鍵を限定したローテーション手順は規定しない。
 
 `EXPIRE` に `NX` を指定する理由 {/* { "id": "why-ratelimit-nx", "dependencies": ["spec-ratelimit-all-endpoints"] } */}
 : 時間窓を固定長にするため。
@@ -1443,7 +1443,7 @@ HEXPIREAT sessions:{sub} <new_rt_exp + 1m> FIELDS 1 <sid>
 : リフレッシュトークンのハッシュだけが保存されると、索引にないセッションが成立する。索引にないセッションはセッションの一覧に現れず、破棄の対象にもならない。
 
 JWKS で鍵が重複してもよい理由 {/* { "id": "why-rotation-overlap-harmless", "dependencies": ["spec-jwks-endpoint", "spec-rotation-routine"] } */}
-: 手順 1 の直後には鍵 A が両スロットに存在するが、これを両スロットの公開鍵の和集合として返しても、非交和として返しても、同じ鍵が重複して含まれるだけで実害はない。したがって、JWKS エンドポイントは重複排除を行ってもよいし、行わなくてもよい。
+: 手順1の直後には鍵 A が両スロットに存在するが、これを両スロットの公開鍵の和集合として返しても、非交和として返しても、同じ鍵が重複して含まれるだけで実害はない。したがって、JWKS エンドポイントは重複排除を行ってもよいし、行わなくてもよい。
 
 JWKS のキャッシュに最大寿命を設け、再取得時に置き換える理由 {/* { "id": "why-jwks-cache-bound", "dependencies": ["spec-jwks-cache", "spec-rotation-emergency", "spec-jwks-endpoint"] } */}
 : 緊急ローテーションで古い鍵を JWKS から外しても、機能サービスのキャッシュに古い鍵が残っている間は、その鍵で署名されたトークンが受け入れられる。
@@ -1460,8 +1460,8 @@ JWKS のキャッシュの最大寿命の上限をリフレッシュトークン
 リフレッシュに認証トークンを要する理由 {/* { "id": "why-refresh-requires-at", "dependencies": ["spec-refresh-at-role", "spec-refresh", "spec-refresh-semantics"] } */}
 : リフレッシュを行うには、リフレッシュ対象の主体が認証済みの主体であることを確認する必要がある。そこで、認証済みの主体を示すものとして、認証トークンの `sub` を用いる。
 
-監視するキーが 1 つで足りる理由 {/* { "id": "why-refresh-watch-single-key", "dependencies": ["spec-refresh-concurrency", "spec-refresh-swap"] } */}
-: 厳密には `rt_spent:{sub}:{sid}` の更新も競合しうるが、`rt:{sub}:{sid}` と `rt_spent:{sub}:{sid}` は原子的に更新されるため、監視するキーはいずれか 1 つで十分である。
+監視するキーが1つで足りる理由 {/* { "id": "why-refresh-watch-single-key", "dependencies": ["spec-refresh-concurrency", "spec-refresh-swap"] } */}
+: 厳密には `rt_spent:{sub}:{sid}` の更新も競合しうるが、`rt:{sub}:{sid}` と `rt_spent:{sub}:{sid}` は原子的に更新されるため、監視するキーはいずれか一つで十分である。
 
 クライアントアプリに、認証トークンの `exp` を基準とした能動的なリフレッシュを禁じる理由 {/* { "id": "why-no-proactive-refresh", "dependencies": ["spec-refresh-client"] } */}
 : {/* TODO */}
@@ -1479,7 +1479,7 @@ JWKS のキャッシュの最大寿命の上限をリフレッシュトークン
 : レート制限によって拒否されないことはエンドポイントへの到達の前提であるため、レート制限の判定はリカバリーコードの消費よりも先に行う。
 : レート制限の判定は IP アドレスとエンドポイントだけに基づき、`recovery_code` を参照する前に行われるため、レート制限による拒否は、そのコードが存在するかどうかについて何も明らかにしない。
 
-パッドビットが 0 でない入力を拒否する理由 {/* { "id": "why-recovery-trailing-bits", "dependencies": ["spec-recovery-code-trailing-bits"] } */}
+パッドビットが0でない入力を拒否する理由 {/* { "id": "why-recovery-trailing-bits", "dependencies": ["spec-recovery-code-trailing-bits"] } */}
 : パッドビットを無視して受け付けると、正規のコードを打ち損じた利用者が、そのまま通ってしまったことを観測しうる。攻撃者にとっての影響はないが、利用者の信用にかかわる。
 
 リカバリーコードの消費を単一の原子操作とする理由 {/* { "id": "why-recovery-atomic-consume", "dependencies": ["spec-recovery-consume"] } */}
@@ -1491,7 +1491,7 @@ JWKS のキャッシュの最大寿命の上限をリフレッシュトークン
 `credential_id` を JSON コンテントで渡す理由 {/* { "id": "why-passkey-revoke-json-body", "dependencies": ["spec-passkeys-revoke", "spec-sessions-revoke"] } */}
 : パスに含めた場合、アクセスログや `Referer` ヘッダーなど URL が記録される経路を通じて残りやすくなるため。
 
-最後の 1 件のパスキーを失効させられない理由 {/* { "id": "why-last-passkey-protected", "dependencies": ["spec-passkeys-revoke", "spec-recovery-auth"] } */}
+最後の1件のパスキーを失効させられない理由 {/* { "id": "why-last-passkey-protected", "dependencies": ["spec-passkeys-revoke", "spec-recovery-auth"] } */}
 : 失効させると、その主体は認証手段をすべて失う。リカバリーセッションはユーザーデータの取得と削除申請のみに限定されており、通常認証の代替にはならない。
 
 昇格認証の必要性の判定を最後に行う理由 {/* { "id": "why-elevation-check-last", "dependencies": ["spec-passkeys-revoke", "spec-sessions-revoke", "spec-sessions-revoke-all"] } */}
@@ -1501,16 +1501,16 @@ JWKS のキャッシュの最大寿命の上限をリフレッシュトークン
 : `sid` が推測できないことは、Active スロットの秘密鍵が漏洩した場合に、既存のセッションを奪われないための防御層である。一覧を呼べる攻撃者に `sid` を渡すと、この防御層が弱まる。
 
 一覧の `key` を `sid` のハッシュにする理由 {/* { "id": "why-session-key-derived", "dependencies": ["spec-sessions", "spec-session-id"] } */}
-: `sid` は 128 ビット以上のエントロピーを持つので、ハッシュから `sid` を求めることはできない。また、`sid` は主体内で一意であり、SHA-256 の衝突は無視できるので、一覧の `key` は重複しない。`key` は、どの処理でも認証に使われない。
+: `sid` は128ビット以上のエントロピーを持つので、ハッシュから `sid` を求めることはできない。また、`sid` は主体内で一意であり、SHA-256 の衝突は無視できるので、一覧の `key` は重複しない。`key` は、どの処理でも認証に使われない。
 
 破棄で現在のセッションを除く理由 {/* { "id": "why-session-discard-keeps-current", "dependencies": ["spec-sessions-revoke", "spec-sessions-revoke-all"] } */}
 : 破棄を要求する端末は、利用者が使用中であり、認証済みである。そのセッションまで破棄すると、利用者は、破棄の直後に再認証を求められる。現在のセッションは、リフレッシュトークンの `sid` から特定する (認証トークンには `sid` がない)。
 
-現行トークンの TTL を `exp` より 1 分長くする理由 {/* { "id": "why-rt-ttl-margin", "dependencies": ["spec-rt-current"] } */}
+現行トークンの TTL を `exp` より1分長くする理由 {/* { "id": "why-rt-ttl-margin", "dependencies": ["spec-rt-current"] } */}
 : TTL が `exp` と同一の場合、`exp` 間際に試行された正当なリフレッシュが KVS エントリの消滅によって拒否されるおそれがある。
 
 使用済みトークンのスコアにマージンを持たせる理由 {/* { "id": "why-rt-spent-score-margin", "dependencies": ["spec-rt-spent", "spec-rt-spent-add", "spec-reuse-detection"] } */}
-: 再利用検知を行うリフレッシュでは、提示された RT の `exp` が期限内であることを確認した後に、スコアが現在時刻以前のエントリの刈り取り (`ZREMRANGEBYSCORE`) と、提示された RT のハッシュの照会 (`ZSCORE`) を順に行う。スコアが RT の `exp` と同一であれば、`exp` 間際に提示された RT は、期限内の確認から刈り取りまでの間に `exp` を過ぎ、自身のエントリが刈り取られる。その結果、使用済みの RT であるにもかかわらず、再利用が検知されない。スコアに `exp` より 1 分長いマージンを持たせることで、期限内と確認された RT のエントリが、刈り取りによって消えることを防ぐ。
+: 再利用検知を行うリフレッシュでは、提示された RT の `exp` が期限内であることを確認した後に、スコアが現在時刻以前のエントリの刈り取り (`ZREMRANGEBYSCORE`) と、提示された RT のハッシュの照会 (`ZSCORE`) を順に行う。スコアが RT の `exp` と同一であれば、`exp` 間際に提示された RT は、期限内の確認から刈り取りまでの間に `exp` を過ぎ、自身のエントリが刈り取られる。その結果、使用済みの RT であるにもかかわらず、再利用が検知されない。スコアに `exp` より1分長いマージンを持たせることで、期限内と確認された RT のエントリが、刈り取りによって消えることを防ぐ。
 
 `EXPIREAT` をスコアのマージンに追従させる理由 {/* { "id": "why-rt-spent-expireat-sync", "dependencies": ["spec-rt-spent-add", "why-rt-spent-score-margin"] } */}
 : スコアはリフレッシュを経るごとに単調増加するため、「直近に追加したメンバーのスコア」は常に「現存する全メンバーの最大スコア」と一致し、`EXPIREAT` をそれに同期させておけば、それ以前に追加された (まだ刈り取られていない) メンバーの必要期限を下回ることはない。
