@@ -12,4 +12,8 @@
   ::marker {
     font-family: sans-serif;
   }
+
+  li > p {
+    margin-block: 0;
+  }
 }
