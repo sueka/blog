@@ -1445,11 +1445,8 @@ HEXPIREAT sessions:{sub} <new_rt_exp + 1m> FIELDS 1 <sid>
 JWKS で鍵が重複してもよい理由 {/* { "id": "why-rotation-overlap-harmless", "dependencies": ["spec-jwks-endpoint", "spec-rotation-routine"] } */}
 : 手順1の直後には鍵 A が両スロットに存在するが、これを両スロットの公開鍵の和集合として返しても、非交和として返しても、同じ鍵が重複して含まれるだけで実害はない。したがって、JWKS エンドポイントは重複排除を行ってもよいし、行わなくてもよい。
 
-JWKS のキャッシュに最大寿命を設け、再取得時に置き換える理由 {/* { "id": "why-jwks-cache-bound", "dependencies": ["spec-jwks-cache", "spec-rotation-emergency", "spec-jwks-endpoint"] } */}
-: 緊急ローテーションで古い鍵を JWKS から外しても、機能サービスのキャッシュに古い鍵が残っている間は、その鍵で署名されたトークンが受け入れられる。
-: 鍵が漏洩している場合、攻撃者は有効期限を自由に決めたトークンを作れる。そのため、受け入れられる期間は、トークンの有効期限では制限できず、キャッシュの寿命で決まる。
-: 既知の `kid` では再取得が起きないため、最大寿命がなければ、古い鍵が受け入れられつづける。したがって、キャッシュには最大寿命を設ける。
-: 再取得した JWK Set に含まれない鍵をキャッシュから削除する (置き換える) ことで、緊急ローテーションで外された鍵の受け入れを、最大寿命の経過を待たずに、再取得の時点で終わらせられる。
+再取得した JWK Set に含まれない JWK を JWKS キャッシュから削除することが推奨される理由 {/* { "id": "why-jwks-cache-prune", "dependencies": ["spec-jwks-cache", "spec-jwks-endpoint", "spec-auth-condition"] } */}
+: JWKS エンドポイントから再取得した JWK Set に含まれない JWK は、認証サービスによって JWKS から除外された鍵である。これがキャッシュに残ると、キャッシュの最大寿命が経過するまで、その鍵による署名が検証できる状態が続く。再取得時に該当する JWK をキャッシュから削除すれば、キャッシュの最大寿命を待たずに、その鍵による署名の検証を終了させられる。
 
 JWKS のキャッシュの最大寿命の上限をリフレッシュトークンの有効期限とする理由 {/* { "id": "why-jwks-cache-max-age-rt-exp", "dependencies": ["spec-jwks-cache", "spec-rotation-emergency", "spec-rotation-routine"] } */}
 : JWKS のキャッシュの最大寿命の上限にリフレッシュトークンの有効期限を採用するのは、緊急ローテーションが、古い鍵を削除可能時刻まで残す通常のローテーションよりも早く、古い鍵の受け入れを終えるようにするため。
