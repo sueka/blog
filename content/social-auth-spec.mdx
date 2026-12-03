@@ -156,7 +156,7 @@ JWS は JWS Compact Serialization (RFC 7515) の形式とする。
 {/* { "id": "spec-auth-token", "dependencies": ["spec-token-kinds"] } */}
 ### 4.1 認証トークン
 
-認証トークンは**認証事実**を表現する。
+認証トークンは**認証事実**を表現する。認証トークンは Bearer トークンである。
 
 *アサーション結果受理* (`POST /assertion/result`)、*リフレッシュ* (`POST /refresh`)、および*リカバリーコードによる認証* (`POST /recovery`) の結果として発行される。有効期限は5分間とする。
 {/* 認証トークンの有効期限は、認証要素 (認証器、リフレッシュトークンまたはリカバリーコード) の認証力の減衰に対する許容時間窓として機能する。 */}
@@ -207,10 +207,10 @@ JWS は JWS Compact Serialization (RFC 7515) の形式とする。
 `afr` の値は、発行に用いた認証要素によって異なる。認証器
 
 {/* { "id": "spec-token-storage" } */}
-#### 保存方法
+#### 保存場所
 
 {/* TODO */}
-クライアントアプリは、認証トークンを Session Storage もしくは Local Storage またはそれに準ずる場所に保存する。
+認証トークンの保存場所はクライアントアプリの実装に委ねる。ブラウザー上のクライアントアプリでは Local Storage が有力な選択肢となる。
 
 {/* { "id": "spec-auth-condition", "dependencies": ["pol-no-clock-skew", "spec-auth-token", "spec-key-slots", "spec-jwks-endpoint"] } */}
 #### 認証条件
@@ -303,15 +303,6 @@ flowchart TD
 | `iat`    | number | 発行時刻 (NumericDate)              |
 | `exp`    | number | 有効期限 (NumericDate)              |
 | `sid`    | string | セッション ID (base64url)           |
-
-{/* { "id": "spec-rt-delivery", "dependencies": ["spec-same-site"] } */}
-#### 配送方法
-
-レスポンスの `Set-Cookie` ヘッダーに付加して配送する。
-
-~~~http
-Set-Cookie: __Host-refresh_token=<リフレッシュトークン>; HttpOnly; Secure; SameSite=Strict; Max-Age=86400; Path=/
-~~~
 
 {/* { "id": "spec-rt-acceptance", "dependencies": ["spec-refresh-token", "spec-kvs-session-keys", "spec-rt-current", "spec-rt-spent", "spec-reuse-detection"] } */}
 #### 受け入れフロー
@@ -411,7 +402,7 @@ EXPIRE ratelimit:{ip}:{endpoint} <time_window_length> NX
 
 閾値と時間窓の長さはエンドポイントごとに設定可能なパラメーターとする。
 
-{/* { "id": "spec-attestation-options", "dependencies": ["spec-webauthn", "spec-subjects-table"] } */}
+{/* { "id": "spec-attestation-options", "dependencies": ["spec-webauthn", "spec-subjects-table", "spec-same-site"] } */}
 ### 6.1 アテステーション準備エンドポイント
 
 ~~~
@@ -505,7 +496,7 @@ flowchart TD
 }
 ~~~
 
-{/* { "id": "spec-assertion-options", "dependencies": ["pol-passkey-only", "spec-webauthn"] } */}
+{/* { "id": "spec-assertion-options", "dependencies": ["pol-passkey-only", "spec-webauthn", "spec-same-site"] } */}
 ### 6.3 アサーション準備エンドポイント
 
 {/* https://fidoalliance.org/specs/fido-v2.0-rd-20180702/fido-server-v2.0-rd-20180702.html#authentication-example-credential-get-options */}
@@ -538,7 +529,7 @@ flowchart TD
 Set-Cookie: webauthn_assertion_session=<セッション ID>; HttpOnly; Secure; SameSite=Strict; Max-Age=300; Path=/
 ~~~
 
-{/* { "id": "spec-assertion-result", "dependencies": ["pol-passkey-only", "spec-webauthn", "spec-passkeys-table", "spec-frozen-subject", "spec-session-id", "spec-kvs-session-keys", "spec-sessions-index", "spec-auth-token", "spec-refresh-token", "spec-sessions-index-ttl"] } */}
+{/* { "id": "spec-assertion-result", "dependencies": ["pol-passkey-only", "spec-webauthn", "spec-passkeys-table", "spec-frozen-subject", "spec-session-id", "spec-kvs-session-keys", "spec-sessions-index", "spec-auth-token", "spec-refresh-token", "spec-sessions-index-ttl", "spec-same-site"] } */}
 ### 6.4 アサーション結果受理エンドポイント
 
 {/* https://fidoalliance.org/specs/fido-v2.0-rd-20180702/fido-server-v2.0-rd-20180702.html#authentication-example-authenticator-assertion-response */}
@@ -590,6 +581,10 @@ flowchart TD
 
 リフレッシュトークンは `Set-Cookie` ヘッダーで返す。
 
+~~~http
+Set-Cookie: __Host-refresh_token=<リフレッシュトークン>; HttpOnly; Secure; SameSite=Strict; Max-Age=86400; Path=/
+~~~
+
 {/* { "id": "spec-jwks-endpoint", "dependencies": ["spec-key-slots"] } */}
 ### 6.5 JWKS エンドポイント
 
@@ -631,7 +626,7 @@ JWKS エンドポイントから取得した JWK は、その JWK を最後に�
 {/* 同一性を kid で規定することを明示すべきかも */}
 JWKS エンドポイントから JWK Set を取得したとき、取得した JWK Set に含まれない JWK は、JWKS キャッシュから削除することが推奨される。
 
-{/* { "id": "spec-refresh", "dependencies": ["spec-stateless-token", "spec-refresh-token", "spec-auth-token", "spec-frozen-subject", "spec-kvs-session-keys", "spec-sessions-index", "spec-reuse-detection", "spec-refresh-swap", "spec-sessions-index-ttl"] } */}
+{/* { "id": "spec-refresh", "dependencies": ["spec-stateless-token", "spec-refresh-token", "spec-auth-token", "spec-frozen-subject", "spec-kvs-session-keys", "spec-sessions-index", "spec-reuse-detection", "spec-refresh-swap", "spec-sessions-index-ttl", "spec-same-site"] } */}
 ### 6.6 リフレッシュエンドポイント
 
 ~~~
@@ -734,7 +729,11 @@ EXPIREAT rt_spent:{sub}:{sid} <old_rt_exp + 1m>
 
 リフレッシュトークンは `Set-Cookie` ヘッダーで返す。
 
-{/* { "id": "spec-revoke", "dependencies": ["spec-stateless-token", "spec-refresh-token", "spec-auth-token", "spec-kvs-session-keys"] } */}
+~~~http
+Set-Cookie: __Host-refresh_token=<リフレッシュトークン>; HttpOnly; Secure; SameSite=Strict; Max-Age=86400; Path=/
+~~~
+
+{/* { "id": "spec-revoke", "dependencies": ["spec-stateless-token", "spec-refresh-token", "spec-auth-token", "spec-kvs-session-keys", "spec-same-site"] } */}
 ### 6.7 リフレッシュトークンの失効エンドポイント
 
 ~~~
@@ -772,7 +771,7 @@ flowchart TD
 
 成功時は `200 OK` を返す。
 
-`Content-Type` は `application/json`、ボディは `{}` とする。認証トークンとリフレッシュトークンの `sub` が一致する場合、リフレッシュトークンの Cookie は `Max-Age=0` によりクライアント側でも削除する。
+`Content-Type` は `application/json`、ボディは `{}` とする。認証トークンとリフレッシュトークンの `sub` が一致する場合、リフレッシュトークンの Cookie は、クライアント側でも削除する。
 
 ~~~http
 Set-Cookie: __Host-refresh_token=; HttpOnly; Secure; SameSite=Strict; Max-Age=0; Path=/
@@ -789,7 +788,7 @@ Set-Cookie: __Host-refresh_token=; HttpOnly; Secure; SameSite=Strict; Max-Age=0;
 
 リフレッシュの場合とは異なり、リフレッシュトークン以前に発行されたことは要求しない。
 
-{/* { "id": "spec-recovery", "dependencies": ["pol-recovery", "pol-recovery-not-restricted", "pol-recovery-code-ephemeral", "spec-rcat", "spec-recovery-codes-table", "spec-session-id", "spec-kvs-session-keys", "spec-refresh-token", "spec-rt-current", "spec-rt-delivery"] } */}
+{/* { "id": "spec-recovery", "dependencies": ["pol-recovery", "pol-recovery-not-restricted", "pol-recovery-code-ephemeral", "spec-rcat", "spec-recovery-codes-table", "spec-session-id", "spec-kvs-session-keys", "spec-refresh-token", "spec-rt-current", "spec-same-site"] } */}
 ### 6.8 リカバリーコードによる認証エンドポイント
 
 ~~~
@@ -853,6 +852,10 @@ AND revoked_at IS NULL;
 ~~~
 
 リフレッシュトークンは `Set-Cookie` ヘッダーで返す。
+
+~~~http
+Set-Cookie: __Host-refresh_token=<リフレッシュトークン>; HttpOnly; Secure; SameSite=Strict; Max-Age=86400; Path=/
+~~~
 
 {/* { "id": "spec-recovery-codes-reissue", "dependencies": ["spec-at", "spec-recovery-codes-table", "spec-recovery-code-format"] } */}
 ### 6.9 リカバリーコード再発行エンドポイント
@@ -1415,9 +1418,6 @@ HEXPIREAT sessions:{sub} <new_rt_exp + 1m> FIELDS 1 <sid>
 検証に用いるアルゴリズムをヘッダーの `alg` から選択してはならない理由 {/* { "id": "why-alg-not-from-header", "dependencies": ["spec-auth-condition"] } */}
 : これに反すると、鍵の種類によっては Alg Confusion が成立しうる。
 
-リフレッシュトークンの Cookie に `__Host-` を付ける理由 {/* { "id": "why-host-prefix", "dependencies": ["spec-rt-delivery", "spec-same-site"] } */}
-: `__Host-` プレフィックスを付けた Cookie は、ブラウザーが、`Secure` 属性があり、`Path=/` で、`Domain` 属性を持たない場合にだけ受け付ける。クライアントアプリと認証サービスは同一サイトに置かれるため、同じサイトの別のホストが、`Domain` 属性を付けて同名の Cookie を設定し、リフレッシュトークンの Cookie を上書きする余地がある。プレフィックスは、これを防ぐ。
-
 アルゴリズムを鍵の種類から自動導出せず、生成時に明示的に宣言する理由 {/* { "id": "why-alg-explicit-declaration", "dependencies": ["spec-key-slots"] } */}
 : {/* TODO */}
 
@@ -1442,6 +1442,9 @@ HEXPIREAT sessions:{sub} <new_rt_exp + 1m> FIELDS 1 <sid>
 リフレッシュトークンのハッシュの保存とセッションの索引の記録を原子的に行う理由 {/* { "id": "why-session-issue-atomic", "dependencies": ["spec-assertion-result", "spec-refresh-swap", "spec-sessions-index", "spec-sessions", "spec-sessions-revoke", "spec-sessions-revoke-all"] } */}
 : リフレッシュトークンのハッシュだけが保存されると、索引にないセッションが成立する。索引にないセッションはセッションの一覧に現れず、破棄の対象にもならない。
 
+リフレッシュトークンの Cookie に `__Host-` を付ける理由 {/* { "id": "why-host-prefix", "dependencies": ["spec-assertion-result", "spec-refresh", "spec-revoke", "spec-recovery", "spec-sessions", "spec-sessions-revoke", "spec-sessions-revoke-all", "spec-same-site"] } */}
+: `__Host-` プレフィックスを付けた Cookie は、ブラウザーが、`Secure` 属性があり、`Path=/` で、`Domain` 属性を持たない場合にだけ受け付ける。クライアントアプリと認証サービスは同一サイトに置かれるため、同じサイトの別のホストが、`Domain` 属性を付けて同名の Cookie を設定し、リフレッシュトークンの Cookie を上書きする余地がある。`__Host-` プレフィックスはこれを防ぐ。
+
 JWKS で鍵が重複してもよい理由 {/* { "id": "why-rotation-overlap-harmless", "dependencies": ["spec-jwks-endpoint", "spec-rotation-routine"] } */}
 : 手順1の直後には鍵 A が両スロットに存在するが、これを両スロットの公開鍵の和集合として返しても、非交和として返しても、同じ鍵が重複して含まれるだけで実害はない。したがって、JWKS エンドポイントは重複排除を行ってもよいし、行わなくてもよい。
 
@@ -1461,7 +1464,10 @@ JWKS のキャッシュの最大寿命の上限をリフレッシュトークン
 : 厳密には `rt_spent:{sub}:{sid}` の更新も競合しうるが、`rt:{sub}:{sid}` と `rt_spent:{sub}:{sid}` は原子的に更新されるため、監視するキーはいずれか一つで十分である。
 
 クライアントアプリに、認証トークンの `exp` を基準とした能動的なリフレッシュを禁じる理由 {/* { "id": "why-no-proactive-refresh", "dependencies": ["spec-refresh-client"] } */}
-: {/* TODO */}
+クライアントアプリに、認証トークンの `exp` を基準とした能動的なリフレッシュを禁じる理由 {/* { "id": "why-no-proactive-refresh", "dependencies": ["spec-refresh-client", "spec-refresh-concurrency", "spec-reuse-detection", "spec-token-storage", "spec-sessions-index-ttl"] } */}
+: 同じリフレッシュトークンを提示するリフレッシュが並行して行われると、先に処理されたものが現行トークンを差し替え、後に処理されたものは、使用済みのトークンを提示することになる。後者は、競合が検出されれば `409 Conflict` になるが、処理の完了後に届けば、再利用として検知され、セッションが強制終了される。
+: 認証トークンは Local Storage に保存されうるため、同一ブラウザーの複数のタブが、同じ認証トークンを共有しうる。`exp` を基準とした能動的なリフレッシュは、これらのタブが、同じ時刻に、同じリフレッシュトークンで、リフレッシュを開始する原因となる。期限切れを示す応答を契機とするリフレッシュは、各タブのリクエストのタイミングに依存するため、時刻によって一斉に発生することはない。
+: また、リフレッシュのたびに、リフレッシュトークンの有効期限とセッションの索引の TTL が延びる。`exp` を基準とした能動的なリフレッシュは、リクエストとは無関係に、認証トークンの有効期間ごとに行われるため、クライアントアプリが動作している間は、セッションが失効しなくなる。
 
 失効のレスポンスを `POST /refresh` と揃える理由 {/* { "id": "why-revoke-response-symmetry", "dependencies": ["spec-revoke", "spec-refresh"] } */}
 : `Content-Type` を `application/json`、ボディを `{}` とするのは、`POST /refresh` との対称性のため。
