@@ -202,10 +202,6 @@ JWS は JWS Compact Serialization (RFC 7515) の形式とする。
 | ------------ | ------ | ------------ |
 | `typ`        | string | `"rcat+jwt"` |
 
----
-
-`afr` の値は、発行に用いた認証要素によって異なる。認証器
-
 {/* { "id": "spec-token-storage" } */}
 #### 保存場所
 
@@ -273,14 +269,8 @@ flowchart TD
     N50 --> |AT/RCAT でない| ERR4([400 Bad Request])
     N50 --> |AT/RCAT| N60{exp が期限内か}
     N60 --> |期限切れ| ERR5([401 Unauthorized])
-    N60 --> |期限内| N70{sub が RT と一致するか}
-    N70 --> |不一致| ERR6([401 Unauthorized])
-    N70 --> |一致| N80{iat が RT 以前か}
-    N80 --> |RT より後| ERR7([400 Bad Request])
-    N80 --> |RT 以前| N90([受け入れ済み AT])
+    N60 --> |期限内| N90([受け入れ済み AT])
 ~~~
-
----
 
 {/* { "id": "spec-refresh-token", "dependencies": ["spec-token-kinds", "spec-session-id"] } */}
 ### 4.2 リフレッシュトークン
@@ -330,7 +320,11 @@ flowchart TD
     N100 --> |含まれる| N110[/"rt:{sub}:{sid} と rt_spent:{sub}:{sid} を削除"/]
     N110 --> ERR7([403 Forbidden])
     N100 --> |含まれない| ERR8([403 Forbidden])
-    N80 --> |一致| N120([受け入れ済み RT])
+    N80 --> |一致| N120{sub が AT と一致するか}
+    N120 --> |不一致| ERR9([403 Forbidden])
+    N120 --> |一致| N130{iat が AT 以後か}
+    N130 --> |AT より前| ERR10([403 Forbidden])
+    N130 --> |AT 以後| N140([受け入れ済み RT])
 ~~~
 
 
@@ -647,27 +641,31 @@ POST /refresh
 ~~~mermaid
 flowchart TD
     N10([POST /refresh 受信])
-    N10 --> N20[["RT 受け入れ\n(署名, typ, exp, ハッシュ, 再利用検知)"]]
-    N20 --> N90[["AT/RCAT 受け入れ\n(署名, typ, sub, iat)"]]
-    N90 --> N115{typ が AT のものか RCAT のものか}
-    N115 --> |AT| N120{主体が凍結中か}
-    N120 --> |凍結中| ERR11([403 Forbidden])
-    N120 --> |正常| N130
-    N115 --> |RCAT| N130["新しい AT/RCAT と RT を同時発行"]
-    N130 --> N140
+    N10 --> N20[["RT 受け入れ\n(署名, typ, exp, ハッシュ, 再利用検知, sub, iat)"]]
+    N20 --> N30[["AT/RCAT 受け入れ\n(署名, typ)"]]
+    N30 --> N40{typ が AT のものか RCAT のものか}
+    N40 --> |AT| N50{主体が凍結中か}
+    N50 --> |凍結中| ERR1([403 Forbidden])
+    N50 --> |正常| N60
+    N40 --> |RCAT| N60["新しい AT/RCAT と RT を同時発行"]
+    N60 --> N70
 
-    subgraph SG3A["現行トークンの差し替え"]
-        N140[/"発行した RT のハッシュを rt:{sub}:{sid} に記録"/]
-        N140 --> N150[/"消費した RT のハッシュを rt_spent:{sub}:{sid} に追加"/]
-        N150 --> N160[/"rt_spent:{sub}:{sid} の TTL を発行した RT の exp より1分長く設定"/]
-        N160 --> N165[/"sessions:{sub} の sid のフィールドの TTL を発行した RT の exp より1分長く設定"/]
+    subgraph SG1["現行トークンの差し替え"]
+        N70[/"rt:{sub}:{sid} を取得"/]
+        N70 --> N80{"RT 受け入れで取得したものと一致するか"}
+        N80 --> |不一致| ERR2([409 Conflict])
+        N80 --> |一致| N90
+        N90[/"発行した RT のハッシュを rt:{sub}:{sid} に記録"/]
+        N90 --> N100[/"消費した RT のハッシュを rt_spent:{sub}:{sid} に追加"/]
+        N100 --> N110[/"rt_spent:{sub}:{sid} の TTL を発行した RT の exp より1分長く設定"/]
+        N110 --> N120[/"sessions:{sub} の sid のフィールドの TTL を発行した RT の exp より1分長く設定"/]
     end
 
-    N165 --> N170{競合が発生したか}
-    N170 --> |発生| ERR13([409 Conflict])
-    N170 --> |なし| N180{{発行した AT/RCAT を応答コンテントに付加}}
-    N180 --> N190{{発行した RT を Set-Cookie に付加}}
-    N190 --> N200([200 OK])
+    N120 --> N130{競合が発生したか}
+    N130 --> |発生| ERR3([409 Conflict])
+    N130 --> |なし| N140{{発行した AT/RCAT を応答コンテントに付加}}
+    N140 --> N150{{発行した RT を Set-Cookie に付加}}
+    N150 --> N160([200 OK])
 ~~~
 
 {/* { "id": "spec-refresh-at-role", "dependencies": ["spec-refresh-semantics"] } */}
@@ -684,7 +682,7 @@ flowchart TD
 {/* { "id": "spec-refresh-concurrency", "dependencies": ["spec-kvs-session-keys", "spec-refresh-swap"] } */}
 #### 並列リクエスト対策
 
-同一セッションに対する*リフレッシュ*が並列にリクエストされても KVS エントリの更新が競合しないよう、`rt:{sub}:{sid}` を楽観ロックする。
+同一セッションに対する*リフレッシュ*が並列にリクエストされても KVS エントリの更新が競合しないよう、*現行トークンの差し替え*の間、`rt:{sub}:{sid}` を楽観ロックする。
 
 ~~~redis
 WATCH rt:{sub}:{sid}
@@ -694,7 +692,7 @@ GET rt:{sub}:{sid}
 {/* { "id": "spec-refresh-swap", "dependencies": ["spec-kvs-session-keys", "spec-rt-current", "spec-rt-spent", "spec-sessions-index", "spec-sessions-index-ttl"] } */}
 #### 現行トークンの差し替えの原子性
 
-現行トークンの差し替えは原子的に行う。
+*現行トークンの差し替え*は原子的に行う。
 
 ~~~redis
 MULTI
@@ -754,8 +752,8 @@ POST /revoke
 ~~~mermaid
 flowchart TD
     N10([POST /revoke 受信])
-    N10 --> N20[["RT 受け入れ\n(署名, ハッシュ; ハッシュ不在は 200)"]]
-    N20 --> N50[["AT/RCAT 受け入れ\n(署名, typ, sub; sub 不一致は 200)"]]
+    N10 --> N20[["RT 受け入れ\n(署名, ハッシュ, sub; ハッシュ不在/sub 不一致は 200)"]]
+    N20 --> N50[["AT/RCAT 受け入れ\n(署名, typ)"]]
     N50 --> N65{"rt:{sub}:{sid} が提示された RT のハッシュと一致していたか"}
     N65 --> |一致| N80[/"rt:{sub}:{sid} と rt_spent:{sub}:{sid} を削除"/]
     N65 --> |不一致| N85([200 OK])
@@ -1074,8 +1072,8 @@ GET /sessions
 ~~~mermaid
 flowchart TD
     N10([GET /sessions 受信])
-    N10 --> N20[["RT 受け入れ\n(署名, typ, exp, ハッシュ)"]]
-    N20 --> N55[["AT 受け入れ\n(署名, typ, exp, sub)"]]
+    N10 --> N20[["RT 受け入れ\n(署名, typ, exp, ハッシュ, sub)"]]
+    N20 --> N55[["AT 受け入れ\n(署名, typ, exp)"]]
     N55 --> N60[/"sessions:{sub} の全フィールドを取得"/]
     N60 --> N65[/"各 sid について rt:{sub}:{sid} が存在するものを選ぶ"/]
     N65 --> N70{{一覧を応答コンテントに付加}}
@@ -1144,8 +1142,8 @@ POST /sessions/revoke
 ~~~mermaid
 flowchart TD
     N10([POST /sessions/revoke 受信])
-    N10 --> N20[["RT 受け入れ\n(署名, typ, exp, ハッシュ)"]]
-    N20 --> N40[["AT 受け入れ\n(署名, typ, exp, sub)"]]
+    N10 --> N20[["RT 受け入れ\n(署名, typ, exp, ハッシュ, sub)"]]
+    N20 --> N40[["AT 受け入れ\n(署名, typ, exp)"]]
     N40 --> N57{afr が &quot;authenticator&quot; か}
     N57 --> |authenticator でない| ERR10([401 Unauthorized])
     N57 --> |authenticator| N60[/"sessions:{sub} の全フィールドを取得"/]
@@ -1208,8 +1206,8 @@ POST /sessions/revokeAll
 ~~~mermaid
 flowchart TD
     N10([POST /sessions/revokeAll 受信])
-    N10 --> N20[["RT 受け入れ\n(署名, typ, exp, ハッシュ)"]]
-    N20 --> N40[["AT 受け入れ\n(署名, typ, exp, sub)"]]
+    N10 --> N20[["RT 受け入れ\n(署名, typ, exp, ハッシュ, sub)"]]
+    N20 --> N40[["AT 受け入れ\n(署名, typ, exp)"]]
     N40 --> N57{afr が &quot;authenticator&quot; か}
     N57 --> |authenticator でない| ERR10([401 Unauthorized])
     N57 --> |authenticator| N60[/"sessions:{sub} の全フィールドを取得"/]
@@ -1463,11 +1461,9 @@ JWKS のキャッシュの最大寿命の上限をリフレッシュトークン
 監視するキーが1つで足りる理由 {/* { "id": "why-refresh-watch-single-key", "dependencies": ["spec-refresh-concurrency", "spec-refresh-swap"] } */}
 : 厳密には `rt_spent:{sub}:{sid}` の更新も競合しうるが、`rt:{sub}:{sid}` と `rt_spent:{sub}:{sid}` は原子的に更新されるため、監視するキーはいずれか一つで十分である。
 
-クライアントアプリに、認証トークンの `exp` を基準とした能動的なリフレッシュを禁じる理由 {/* { "id": "why-no-proactive-refresh", "dependencies": ["spec-refresh-client"] } */}
 クライアントアプリに、認証トークンの `exp` を基準とした能動的なリフレッシュを禁じる理由 {/* { "id": "why-no-proactive-refresh", "dependencies": ["spec-refresh-client", "spec-refresh-concurrency", "spec-reuse-detection", "spec-token-storage", "spec-sessions-index-ttl"] } */}
-: 同じリフレッシュトークンを提示するリフレッシュが並行して行われると、先に処理されたものが現行トークンを差し替え、後に処理されたものは、使用済みのトークンを提示することになる。後者は、競合が検出されれば `409 Conflict` になるが、処理の完了後に届けば、再利用として検知され、セッションが強制終了される。
-: 認証トークンは Local Storage に保存されうるため、同一ブラウザーの複数のタブが、同じ認証トークンを共有しうる。`exp` を基準とした能動的なリフレッシュは、これらのタブが、同じ時刻に、同じリフレッシュトークンで、リフレッシュを開始する原因となる。期限切れを示す応答を契機とするリフレッシュは、各タブのリクエストのタイミングに依存するため、時刻によって一斉に発生することはない。
-: また、リフレッシュのたびに、リフレッシュトークンの有効期限とセッションの索引の TTL が延びる。`exp` を基準とした能動的なリフレッシュは、リクエストとは無関係に、認証トークンの有効期間ごとに行われるため、クライアントアプリが動作している間は、セッションが失効しなくなる。
+: 認証トークンは Local Storage に保存されうるため、`exp` を基準とした能動的なリフレッシュは、その認証トークンを共有する複数のタブで同時に、同じリフレッシュトークンを用いて実行されることがある。このとき、あるリフレッシュにおけるリフレッシュトークンのハッシュ検査が、別のリフレッシュによる*現行トークンの差し替え*よりも後に行われると、セッションが強制終了される。期限切れを示す応答を契機とする場合は、タブごとのリクエストの時刻に従うため、並行は偶発的にしか生じない。
+: また、リフレッシュのたびにセッションの有効期限が延びるため、`exp` を基準にすると、利用の有無にかかわらず、クライアントアプリが動作している間はセッションが期限切れにならない。
 
 失効のレスポンスを `POST /refresh` と揃える理由 {/* { "id": "why-revoke-response-symmetry", "dependencies": ["spec-revoke", "spec-refresh"] } */}
 : `Content-Type` を `application/json`、ボディを `{}` とするのは、`POST /refresh` との対称性のため。
