@@ -590,9 +590,9 @@ GET /.well-known/jwks.json
 
 #### レスポンス
 
-`200 OK` を返す。`Content-Type` は `application/json` とする。レスポンスは `Cache-Control` ヘッダーを含む。
+`200 OK` を返す。`Content-Type` は `application/json` とする。
 
-`Cache-Control` の値は設定可能とする。`Cache-Control` は `max-age` と `must-revalidate` を含む。`max-age` の値はリフレッシュトークンの有効期限を超えないものとする。
+レスポンスは `Cache-Control` ヘッダーを含み、`Cache-Control` の値は設定可能とする。`Cache-Control` は `max-age` と `must-revalidate` を含み、`max-age` の値はリフレッシュトークンの有効期限を超えないものとする。
 
 応答コンテントは、*Active スロット*の公開鍵を表現する JWK と、削除可能日時を超えていない全ての *Retired スロット*の公開鍵を表現する JWK を含む JWK Set とする。同じ鍵を表現する JWK が重複して含まれていてもよい。各 JWK は `alg` パラメーターと `kid` パラメーターを含む。`kid` は JWK Thumbprint (base64url) である。
 
@@ -738,7 +738,7 @@ Set-Cookie: __Host-refresh_token=<リフレッシュトークン>; HttpOnly; Sec
 POST /revoke
 ~~~
 
-認証トークンとリフレッシュトークンを受け取り、リフレッシュトークンに対応する KVS エントリを削除する。認証トークンはステートレスであるため、発行済みのものは最大5分間行使できる。
+認証トークンとリフレッシュトークンを受け取り、リフレッシュトークンに対応する KVS エントリを削除する。認証トークンはステートレスであるため、失効されず、発行済みのものは最大5分間有効である。
 
 #### リクエスト
 
@@ -752,7 +752,7 @@ POST /revoke
 ~~~mermaid
 flowchart TD
     N10([POST /revoke 受信])
-    N10 --> N20[["RT 受け入れ\n(署名, ハッシュ, sub; ハッシュ不在/sub 不一致は 200)"]]
+    N10 --> N20[["RT 受け入れ\n(署名, ハッシュ, sub; ハッシュ不在/ハッシュ不一致/sub 不一致は 200)"]]
     N20 --> N50[["AT/RCAT 受け入れ\n(署名, typ)"]]
     N50 --> N65{"rt:{sub}:{sid} が提示された RT のハッシュと一致していたか"}
     N65 --> |一致| N80[/"rt:{sub}:{sid} と rt_spent:{sub}:{sid} を削除"/]
@@ -763,7 +763,7 @@ flowchart TD
 {/* { "id": "spec-revoke-idempotency", "dependencies": ["spec-revoke", "spec-audit-events"] } */}
 #### 冪等性
 
-`rt:{sub}:{sid}` が既に削除されている場合、または提示されたリフレッシュトークンのハッシュが現在の値と一致しない場合、`403 Forbidden` ではなく `200 OK` を返す。これにより、同一のリフレッシュトークンを用いた複数回の*リフレッシュトークンの失効* (`POST /revoke`) 呼び出しは冪等となる。ただし、実際に `rt:{sub}:{sid}` を削除した場合と、削除対象が存在しなかった場合とは、監査ログ上は区別して記録する ([8.1 記録対象イベント](#81-記録対象イベント) を参照)。
+すでに削除されている場合を含め、`rt:{sub}:{sid}` が存在しない場合や、提示されたリフレッシュトークンのハッシュが `rt:{sub}:{sid}` の値と一致しない場合は、`403 Forbidden` ではなく `200 OK` を返す。これにより、同一のリフレッシュトークンを用いた複数回の*リフレッシュトークンの失効* (`POST /revoke`) 呼び出しが冪等となる。ただし、監査ログ上は、実際に `rt:{sub}:{sid}` が削除された場合と、削除対象が存在しなかった場合を区別する。
 
 #### レスポンス
 
@@ -1470,9 +1470,6 @@ JWKS のキャッシュの最大寿命の上限をリフレッシュトークン
 
 失効を冪等にする理由 {/* { "id": "why-revoke-idempotent", "dependencies": ["spec-revoke-idempotency"] } */}
 : `403 Forbidden` ではなく `200 OK` を返すのは、同一のリフレッシュトークンを用いた複数回の `POST /revoke` 呼び出しを冪等にするため。
-
-失効で実際に削除した場合と削除対象が存在しなかった場合とを、監査ログ上で区別する理由 {/* { "id": "why-revoke-audit-distinct", "dependencies": ["spec-revoke-idempotency", "spec-audit-events"] } */}
-: {/* TODO: `spec-revoke-idempotency` は「区別して記録する」とし、`spec-audit-events` の表は no-op を「記録しない」とする。理由を書く前に、どちらかに確定する。 */}
 
 レート制限の判定をリカバリーコードの消費よりも早く行う理由 {/* { "id": "why-recovery-ratelimit-first", "dependencies": ["spec-recovery-ratelimit", "prem-reach-endpoint", "pol-recovery-code-ephemeral"] } */}
 : レート制限によって拒否されないことはエンドポイントへの到達の前提であるため、レート制限の判定はリカバリーコードの消費よりも早く行う。
