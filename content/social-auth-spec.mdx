@@ -711,7 +711,7 @@ EXPIREAT rt_spent:{sub}:{sid} <old_rt_exp + 1m>
 {/* { "id": "spec-refresh-client", "dependencies": ["spec-refresh"] } */}
 #### クライアントアプリ実装上の注意
 
-クライアントアプリは、認証トークンの `exp` を基準に能動的なリフレッシュを試みてはならない。
+クライアントアプリは、認証トークンの `exp` を基準とした能動的なリフレッシュを試みてはならない。
 
 クライアントアプリは、認証トークンの期限切れを示す応答を受け取った場合、*リフレッシュ* (`POST /refresh`) を試み、成功した場合、元のリクエストを再試行することができる。
 
@@ -798,7 +798,7 @@ POST /recovery
 {/* { "id": "spec-recovery-ratelimit", "dependencies": ["spec-ratelimit-all-endpoints"] } */}
 #### レート制限
 
-ブルートフォース攻撃を防ぐため、レート制限の判定はリカバリーコードを消費するよりも先に行う。
+ブルートフォース攻撃を防ぐため、レート制限の判定はリカバリーコードを消費するよりも早く行う。
 
 #### リクエスト
 
@@ -1452,7 +1452,7 @@ JWKS で鍵が重複してもよい理由 {/* { "id": "why-rotation-overlap-harm
 JWKS のキャッシュの最大寿命の上限をリフレッシュトークンの有効期限とする理由 {/* { "id": "why-jwks-cache-max-age-rt-exp", "dependencies": ["spec-jwks-cache", "spec-rotation-emergency", "spec-rotation-routine"] } */}
 : JWKS のキャッシュの最大寿命の上限にリフレッシュトークンの有効期限を採用するのは、緊急ローテーションが、古い鍵を削除可能時刻まで残す通常のローテーションよりも早く、古い鍵の受け入れを終えるようにするため。
 
-認証トークンの受け入れをリフレッシュトークンの受け入れよりも後で行う理由 {/* { "id": "why-at-accepted-after-rt", "dependencies": ["spec-refresh", "spec-revoke", "spec-sessions", "spec-sessions-revoke", "spec-sessions-revoke-all", "spec-at-acceptance", "spec-rt-acceptance", "spec-refresh-at-iat"] } */}
+認証トークンの受け入れをリフレッシュトークンの受け入れよりも遅く行う理由 {/* { "id": "why-at-accepted-after-rt", "dependencies": ["spec-refresh", "spec-revoke", "spec-sessions", "spec-sessions-revoke", "spec-sessions-revoke-all", "spec-at-acceptance", "spec-rt-acceptance", "spec-refresh-at-iat"] } */}
 : 認証トークンの期限切れはリフレッシュによって解消されることがある。
 
 リフレッシュに認証トークンを要する理由 {/* { "id": "why-refresh-requires-at", "dependencies": ["spec-refresh-at-role", "spec-refresh", "spec-refresh-semantics"] } */}
@@ -1461,9 +1461,9 @@ JWKS のキャッシュの最大寿命の上限をリフレッシュトークン
 監視するキーが1つで足りる理由 {/* { "id": "why-refresh-watch-single-key", "dependencies": ["spec-refresh-concurrency", "spec-refresh-swap"] } */}
 : 厳密には `rt_spent:{sub}:{sid}` の更新も競合しうるが、`rt:{sub}:{sid}` と `rt_spent:{sub}:{sid}` は原子的に更新されるため、監視するキーはいずれか一つで十分である。
 
-クライアントアプリに、認証トークンの `exp` を基準とした能動的なリフレッシュを禁じる理由 {/* { "id": "why-no-proactive-refresh", "dependencies": ["spec-refresh-client", "spec-refresh-concurrency", "spec-reuse-detection", "spec-token-storage", "spec-sessions-index-ttl"] } */}
-: 認証トークンは Local Storage に保存されうるため、`exp` を基準とした能動的なリフレッシュは、その認証トークンを共有する複数のタブで同時に、同じリフレッシュトークンを用いて実行されることがある。このとき、あるリフレッシュにおけるリフレッシュトークンのハッシュ検査が、別のリフレッシュによる*現行トークンの差し替え*よりも後に行われると、セッションが強制終了される。期限切れを示す応答を契機とする場合は、タブごとのリクエストの時刻に従うため、並行は偶発的にしか生じない。
-: また、リフレッシュのたびにセッションの有効期限が延びるため、`exp` を基準にすると、利用の有無にかかわらず、クライアントアプリが動作している間はセッションが期限切れにならない。
+認証トークンの `exp` を基準とした能動的なリフレッシュを試みてはならない理由 {/* { "id": "why-no-proactive-refresh", "dependencies": ["spec-refresh-client", "spec-refresh-concurrency", "spec-reuse-detection", "spec-token-storage", "spec-sessions-index-ttl"] } */}
+: 認証トークンは Local Storage に保存されうるため、認証トークンの `exp` を基準とした能動的なリフレッシュは、その認証トークンを共有する複数のタブで同時に、同じリフレッシュトークンを用いて試みられることがある。このとき、あるリフレッシュにおけるハッシュ検査が別のリフレッシュにおける*現行トークンの差し替え*よりも遅く行われると、ハッシュ検査時に再利用検知され、対象のセッションが強制終了することになる。
+: また、このようなリフレッシュを試みるクライアントアプリは、リフレッシュを繰り返し実行するため、それが動作している間は、ユーザーが実際に利用しておらずとも、セッションが期限切れにならなくなる。
 
 失効のレスポンスを `POST /refresh` と揃える理由 {/* { "id": "why-revoke-response-symmetry", "dependencies": ["spec-revoke", "spec-refresh"] } */}
 : `Content-Type` を `application/json`、ボディを `{}` とするのは、`POST /refresh` との対称性のため。
@@ -1474,18 +1474,18 @@ JWKS のキャッシュの最大寿命の上限をリフレッシュトークン
 失効で実際に削除した場合と削除対象が存在しなかった場合とを、監査ログ上で区別する理由 {/* { "id": "why-revoke-audit-distinct", "dependencies": ["spec-revoke-idempotency", "spec-audit-events"] } */}
 : {/* TODO: `spec-revoke-idempotency` は「区別して記録する」とし、`spec-audit-events` の表は no-op を「記録しない」とする。理由を書く前に、どちらかに確定する。 */}
 
-レート制限の判定をリカバリーコードの消費よりも先に行う理由 {/* { "id": "why-recovery-ratelimit-first", "dependencies": ["spec-recovery-ratelimit", "prem-reach-endpoint", "pol-recovery-code-ephemeral"] } */}
-: レート制限によって拒否されないことはエンドポイントへの到達の前提であるため、レート制限の判定はリカバリーコードの消費よりも先に行う。
+レート制限の判定をリカバリーコードの消費よりも早く行う理由 {/* { "id": "why-recovery-ratelimit-first", "dependencies": ["spec-recovery-ratelimit", "prem-reach-endpoint", "pol-recovery-code-ephemeral"] } */}
+: レート制限によって拒否されないことはエンドポイントへの到達の前提であるため、レート制限の判定はリカバリーコードの消費よりも早く行う。
 : レート制限の判定は IP アドレスとエンドポイントだけに基づき、`recovery_code` を参照する前に行われるため、レート制限による拒否は、そのコードが存在するかどうかについて何も明らかにしない。
 
 パッドビットが0でない入力を拒否する理由 {/* { "id": "why-recovery-trailing-bits", "dependencies": ["spec-recovery-code-trailing-bits"] } */}
-: パッドビットを無視して受け付けると、正規のコードを打ち損じた利用者が、そのまま通ってしまったことを観測しうる。攻撃者にとっての影響はないが、利用者の信用にかかわる。
+: パッドビットを無視して受け付けると、正規のコードを打ち損じたユーザーが、そのまま通ってしまったことを観測しうる。攻撃者にとっての影響はないが、ユーザーの信用にかかわる。
 
 リカバリーコードの消費を単一の原子操作とする理由 {/* { "id": "why-recovery-atomic-consume", "dependencies": ["spec-recovery-consume"] } */}
 : `used_at` の確認と記録が原子的でないと、並列リクエストによって、同じリカバリーコードが二重に使用される可能性がある。
 
 リカバリーコードの再発行で、失効と保存を原子的に行う理由 {/* { "id": "why-reissue-atomic", "dependencies": ["spec-recovery-codes-reissue"] } */}
-: 失効と保存が別の操作だと、途中で失敗したときに、利用者の未使用のリカバリーコードがすべて失効し、新しいコードが保存されない状態になりうる。
+: 失効と保存が別の操作だと、途中で失敗したときに、ユーザーの未使用のリカバリーコードがすべて失効し、新しいコードが保存されない状態になりうる。
 
 `credential_id` を JSON コンテントで渡す理由 {/* { "id": "why-passkey-revoke-json-body", "dependencies": ["spec-passkeys-revoke", "spec-sessions-revoke"] } */}
 : パスに含めた場合、アクセスログや `Referer` ヘッダーなど URL が記録される経路を通じて残りやすくなるため。
@@ -1503,7 +1503,7 @@ JWKS のキャッシュの最大寿命の上限をリフレッシュトークン
 : `sid` は128ビット以上のエントロピーを持つので、ハッシュから `sid` を求めることはできない。また、`sid` は主体内で一意であり、SHA-256 の衝突は無視できるので、一覧の `key` は重複しない。`key` は、どの処理でも認証に使われない。
 
 破棄で現在のセッションを除く理由 {/* { "id": "why-session-discard-keeps-current", "dependencies": ["spec-sessions-revoke", "spec-sessions-revoke-all"] } */}
-: 破棄を要求する端末は、利用者が使用中であり、認証済みである。そのセッションまで破棄すると、利用者は、破棄の直後に再認証を求められる。現在のセッションは、リフレッシュトークンの `sid` から特定する (認証トークンには `sid` がない)。
+: 破棄を要求する端末は、ユーザーが使用中であり、認証済みである。そのセッションまで破棄すると、ユーザーは、破棄の直後に再認証を求められる。現在のセッションは、リフレッシュトークンの `sid` から特定する (認証トークンには `sid` がない)。
 
 現行トークンの TTL を `exp` より1分長くする理由 {/* { "id": "why-rt-ttl-margin", "dependencies": ["spec-rt-current"] } */}
 : TTL が `exp` と同一の場合、`exp` 間際に試行された正当なリフレッシュが KVS エントリの消滅によって拒否されるおそれがある。

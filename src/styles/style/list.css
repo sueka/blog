@@ -13,7 +13,21 @@
     font-family: sans-serif;
   }
 
-  li > p {
-    margin-block: 0;
+  /* Inter-paragraph margin of list items */
+  :is(li, dd) > p,
+  dd {
+    margin-block: 1em;
+  }
+
+  :is(li, dd) > p:first-child,
+  dt + dd,
+  dd:first-of-type {
+    margin-block-start: 0;
+  }
+
+  :is(li, dd) > p:last-child,
+  dd:has(+ dt),
+  dd:last-of-type {
+    margin-block-end: 0;
   }
 }
