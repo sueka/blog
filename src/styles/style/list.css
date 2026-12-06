@@ -5,6 +5,10 @@
     margin-block: 1em calc(var(--phi) * 1em);
   }
 
+  dd {
+    margin-inline-start: 2em;
+  }
+
   dt {
     font-family: sans-serif;
   }
