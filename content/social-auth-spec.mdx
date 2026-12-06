@@ -883,14 +883,23 @@ flowchart TD
     N70 --> N80([200 OK])
 ~~~
 
-既存の未使用リカバリーコードの失効 (失効日時の記録) と新規コードのハッシュの保存は原子的に行う。
+既存のリカバリーコードの失効 (失効日時の記録) と新しいリカバリーコードのハッシュの保存は原子的に行う。
 
 ~~~sql
+BEGIN;
+
+-- 既存のリカバリーコードの失効
 UPDATE recovery_codes
 SET revoked_at = :now
 WHERE subject_id = :sub
 AND used_at IS NULL
 AND revoked_at IS NULL;
+
+-- 新しいリカバリーコードのハッシュの保存
+INSERT INTO recovery_codes (subject_id, code_hash)
+VALUES (:sub, :code_hash);
+
+COMMIT;
 ~~~
 
 #### レスポンス
@@ -1471,18 +1480,20 @@ JWKS のキャッシュの最大寿命の上限をリフレッシュトークン
 失効を冪等にする理由 {/* { "id": "why-revoke-idempotent", "dependencies": ["spec-revoke-idempotency"] } */}
 : `403 Forbidden` ではなく `200 OK` を返すのは、同一のリフレッシュトークンを用いた複数回の `POST /revoke` 呼び出しを冪等にするため。
 
-レート制限の判定をリカバリーコードの消費よりも早く行う理由 {/* { "id": "why-recovery-ratelimit-first", "dependencies": ["spec-recovery-ratelimit", "prem-reach-endpoint", "pol-recovery-code-ephemeral"] } */}
-: レート制限によって拒否されないことはエンドポイントへの到達の前提であるため、レート制限の判定はリカバリーコードの消費よりも早く行う。
-: レート制限の判定は IP アドレスとエンドポイントだけに基づき、`recovery_code` を参照する前に行われるため、レート制限による拒否は、そのコードが存在するかどうかについて何も明らかにしない。
+レート制限の判定をリカバリーコードの消費よりも早く行う理由 {/* { "id": "why-recovery-ratelimit-first", "dependencies": ["spec-recovery-ratelimit", "prem-reach-endpoint"] } */}
+: レート制限によって拒否されないことはエンドポイントへの到達の前提であるため。
+
+レート制限の判定をリカバリーコードの消費よりも先に行っても問題ない理由 {/* { "id": "why-recovery-ratelimit-first-ok", "dependencies": ["spec-recovery-ratelimit", "pol-recovery-code-ephemeral"] } */}
+: レート制限の判定はリクエストの `recovery_code` を参照せずに行われるため、レート制限によってリクエストが拒否されても、そのリカバリーコードに関する情報は漏洩しない。
 
 パッドビットが0でない入力を拒否する理由 {/* { "id": "why-recovery-trailing-bits", "dependencies": ["spec-recovery-code-trailing-bits"] } */}
-: パッドビットを無視して受け付けると、正規のコードを打ち損じたユーザーが、そのまま通ってしまったことを観測しうる。攻撃者にとっての影響はないが、ユーザーの信用にかかわる。
+: パッドビットを無視して受け付けると、正規のリカバリーコードを打ち損じたユーザーが、そのまま通ってしまったことを観測しうる。攻撃者にとっての影響はないが、ユーザーの信用にかかわる。
 
 リカバリーコードの消費を単一の原子操作とする理由 {/* { "id": "why-recovery-atomic-consume", "dependencies": ["spec-recovery-consume"] } */}
 : `used_at` の確認と記録が原子的でないと、並列リクエストによって、同じリカバリーコードが二重に使用される可能性がある。
 
 リカバリーコードの再発行で、失効と保存を原子的に行う理由 {/* { "id": "why-reissue-atomic", "dependencies": ["spec-recovery-codes-reissue"] } */}
-: 失効と保存が別の操作だと、途中で失敗したときに、ユーザーの未使用のリカバリーコードがすべて失効し、新しいコードが保存されない状態になりうる。
+: 失効と保存が別の操作だと、途中で失敗したときに、ユーザーの未使用のリカバリーコードがすべて失効し、新しいリカバリーコードが保存されない状態になりうる。
 
 `credential_id` を JSON コンテントで渡す理由 {/* { "id": "why-passkey-revoke-json-body", "dependencies": ["spec-passkeys-revoke", "spec-sessions-revoke"] } */}
 : パスに含めた場合、アクセスログや `Referer` ヘッダーなど URL が記録される経路を通じて残りやすくなるため。
