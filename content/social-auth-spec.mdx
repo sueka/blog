@@ -392,7 +392,7 @@ EXPIRE ratelimit:{ip}:{endpoint} <time_window_length> NX
 閾値と時間窓の長さはエンドポイントごとに設定可能なパラメーターとする。
 
 {/* { "id": "spec-attestation-options", "dependencies": ["spec-webauthn", "spec-subjects-table", "spec-same-site"] } */}
-### 6.1 アテステーション準備エンドポイント
+### 6.1 アテステーション準備エンドポイント (登録)
 
 ~~~
 POST /attestation/options
@@ -434,11 +434,11 @@ flowchart TD
 アテステーションセッション ID は `Set-Cookie` ヘッダーで返す。
 
 ~~~http
-Set-Cookie: webauthn_attestation_session=<セッション ID>; HttpOnly; Secure; SameSite=Strict; Max-Age=300; Path=/
+Set-Cookie: webauthn_attestation_session=<アテステーションセッション ID>; HttpOnly; Secure; SameSite=Strict; Max-Age=300; Path=/
 ~~~
 
 {/* { "id": "spec-attestation-result", "dependencies": ["pol-store-only-on-attestation-success", "spec-webauthn", "spec-subjects-table", "spec-passkeys-table", "spec-recovery-codes-table", "spec-recovery-code-format"] } */}
-### 6.2 アテステーション結果受理エンドポイント
+### 6.2 アテステーション結果受理エンドポイント (登録)
 
 ~~~
 POST /attestation/result
@@ -515,7 +515,7 @@ flowchart TD
 アサーションセッション ID は `Set-Cookie` ヘッダーで返す。
 
 ~~~http
-Set-Cookie: webauthn_assertion_session=<セッション ID>; HttpOnly; Secure; SameSite=Strict; Max-Age=300; Path=/
+Set-Cookie: webauthn_assertion_session=<アサーションセッション ID>; HttpOnly; Secure; SameSite=Strict; Max-Age=300; Path=/
 ~~~
 
 {/* { "id": "spec-assertion-result", "dependencies": ["spec-webauthn", "spec-passkeys-table", "spec-frozen-subject", "spec-session-id", "spec-kvs-session-keys", "spec-sessions-index", "spec-auth-token", "spec-refresh-token", "spec-sessions-index-ttl", "spec-same-site"] } */}
@@ -987,8 +987,88 @@ flowchart TD
   {}
   ~~~
 
+{/* { "id": "spec-passkeys-attestation-options", "dependencies": ["spec-webauthn", "spec-subjects-table", "spec-same-site"] } */}
+### 6.11 アテステーション準備エンドポイント (パスキー追加)
+
+~~~
+POST /passkeys/attestation/options
+~~~
+
+アテステーションを開始し、`PublicKeyCredentialCreationOptions` (CCO) を発行する。アテステーションの詳細は WebAuthn 仕様に従う。
+
+#### リクエスト
+
+| 場所            | 名前          | 内容                            |
+| --------------- | ------------- | ------------------------------- |
+| JSON コンテント | `username`    | 認証器に表示するユーザー名      |
+| JSON コンテント | `displayName` | 認証器に表示する表示名 (省略可) |
+
+#### 処理フロー
+
+~~~mermaid
+flowchart TD
+    N10([POST /passkeys/attestation/options 受信])
+    N10 --> N20[["AT 受け入れ\n(署名, typ, exp)"]]
+    N20 --> N30[[CCO を構築]]
+    N30 --> |username/displayName が空| ERR2([400 Bad Request])
+    N30 --> |成功| N25{afr が &quot;authenticator&quot; か}
+    N25 --> |authenticator でない| ERR1([401 Unauthorized])
+    N25 --> |authenticator| N40[/登録状態と sub をセッションストアに保存/]
+    N40 --> N50{{セッション ID を Set-Cookie に付加}}
+    N50 --> N60{{CCO を応答コンテントに付加}}
+    N60 --> N70([200 OK])
+~~~
+
+#### レスポンス
+
+成功時は `200 OK` を返す。`Content-Type` は `application/json` とする。
+
+~~~json
+{
+  "publicKey": <PublicKeyCredentialCreationOptions>
+}
+~~~
+
+アテステーションセッション ID は `Set-Cookie` ヘッダーで返す。
+
+~~~http
+Set-Cookie: webauthn_attestation_session=<アテステーションセッション ID>; HttpOnly; Secure; SameSite=Strict; Max-Age=300; Path=/
+~~~
+
+{/* { "id": "spec-passkeys-attestation-result", "dependencies": ["pol-store-only-on-attestation-success", "spec-webauthn", "spec-subjects-table", "spec-passkeys-table", "spec-recovery-codes-table", "spec-recovery-code-format"] } */}
+### 6.12 アテステーション結果受理エンドポイント (パスキー追加)
+
+~~~
+POST /passkeys/attestation/result
+~~~
+
+アテステーション結果を検証し、パスキーを保存する。アテステーションの詳細は WebAuthn 仕様に従う。
+
+#### リクエスト
+
+| 場所            | 名前                           | 内容                                                                   |
+| --------------- | ------------------------------ | ---------------------------------------------------------------------- |
+| Cookie          | `webauthn_attestation_session` | アテステーションセッション ID                                          |
+| JSON コンテント | `credential`                   | 認証器から返されたアテステーション応答 (`RegisterPublicKeyCredential`) |
+
+#### 処理フロー
+
+~~~mermaid
+flowchart TD
+    N10([POST /passkeys/attestation/result 受信])
+    N10 --> N20[["AT 受け入れ\n(署名, typ, exp)"]]
+    N20 --> N22[[受信したアテステーション署名の検証]]
+    N22 --> |失敗| ERR1([403 Forbidden])
+    N22 --> |成功| N25[(パスキーを RDB に保存)]
+    N25 --> N50([201 Created])
+~~~
+
+#### レスポンス
+
+成功時は `201 Created` を返す。
+
 {/* { "id": "spec-passkeys-revoke", "dependencies": ["spec-at", "spec-passkeys-table"] } */}
-### 6.11 パスキー失効エンドポイント
+### 6.13 パスキー失効エンドポイント
 
 ~~~
 POST /passkeys/revoke
@@ -1056,7 +1136,7 @@ flowchart TD
   ~~~
 
 {/* { "id": "spec-sessions", "dependencies": ["spec-sessions-index", "spec-at", "spec-refresh-token", "spec-rt-current"] } */}
-### 6.12 セッション一覧取得エンドポイント
+### 6.14 セッション一覧取得エンドポイント
 
 ~~~
 GET /sessions
@@ -1123,7 +1203,7 @@ flowchart TD
   ~~~
 
 {/* { "id": "spec-sessions-revoke", "dependencies": ["spec-sessions-index", "spec-at", "spec-refresh-token", "pol-recovery-not-restricted"] } */}
-### 6.13 セッション破棄エンドポイント
+### 6.15 セッション破棄エンドポイント
 
 ~~~
 POST /sessions/revoke
@@ -1190,7 +1270,7 @@ flowchart TD
   ~~~
 
 {/* { "id": "spec-sessions-revoke-all", "dependencies": ["spec-sessions-index", "spec-at", "spec-refresh-token", "pol-recovery-not-restricted"] } */}
-### 6.14 全セッション破棄エンドポイント
+### 6.16 全セッション破棄エンドポイント
 
 ~~~
 POST /sessions/revokeAll
@@ -1352,27 +1432,28 @@ HEXPIREAT sessions:{sub} <new_rt_exp + 1m> FIELDS 1 <sid>
 
 認証サービスは、以下のイベントを記録する。監査ログは改竄検知可能な append-only ストリームとして保持し、タイムスタンプは UTC で記録する。
 
-| イベント                          | 詳細                                                                             | 記録フィールド                               |
-| --------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------- |
-| レート制限超過                    |                                                                                  | IP アドレス, エンドポイント                  |
-| RT 署名検証失敗                   | RT 受け入れの失敗のうち、原因が署名検証の失敗であるもの                          | IP アドレス                                  |
-| RT 再利用検知                     | RT 受け入れの失敗のうち、原因が再利用検知であるもの                              | RT の `sub`, `sid`, 提示された RT のハッシュ |
-| RT と AT/RCAT の sub の 不一致    | RT 受け入れの失敗のうち、原因が sub 不一致であるもの                             | RT の `sub`, AT/RCAT の `sub`, `sid`         |
-| その他の RT 受け入れの失敗        |                                                                                  | RT の `sub`, 原因                            |
-| AT 署名検証失敗                   | AT 受け入れの失敗のうち、原因が署名検証の失敗であるもの                          | RT の `sub`/IP アドレス                      |
-| その他の AT 受け入れの失敗        |                                                                                  | `sub`, 原因                                  |
-| パスキー登録                      | *アテステーション結果受理*の成功                                                 | `sub`                                        |
-| 認証                              | *アサーション結果受理*/*リカバリーコードによる認証*の成功                        | `sub`, `sid`                                 |
-| 認証失敗                          | *アサーション結果受理*/*リカバリーコードによる認証*の失敗                        | IP アドレス, 原因                            |
-| 凍結主体の認証/リフレッシュの試行 | *アサーション結果受理*/*リフレッシュ*の試行のうち、主体が凍結中であったもの      | `sub`                                        |
-| リフレッシュ                      | *リフレッシュ*の成功                                                             | `sub`, `sid`                                 |
-| リフレッシュ失敗                  | *リフレッシュ*の失敗                                                             | AT の `sub`, 原因                            |
-| リフレッシュトークン失効          | *リフレッシュトークン失効*の成功のうち、実際に `rt:{sub}:{sid}` が削除されたもの | `sub`, `sid`                                 |
-| リカバリーコードの消費            | `recovery_codes.used_at` の記録                                                  | `sub`, 更新された行数                        |
-| リカバリーコードの再発行          | *リカバリーコード再発行*の成功                                                   | `sub`                                        |
-| パスキー失効                      | *パスキー失効*の成功                                                             | `sub`, `credential_id`                       |
-| セッション破棄                    | *セッション破棄*/*全セッション破棄*の成功                                        | `sub`, `credential_id`, 破棄件数             |
-| 鍵ローテーション                  |                                                                                  | 鍵 A の `kid`, 鍵 X の `kid`                 |
+| イベント                          | 定義                                                                             | 記録フィールド                                               |
+| --------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| レート制限超過                    |                                                                                  | エンドポイント, IP アドレス                                  |
+| RT 署名検証失敗                   | RT 受け入れの失敗のうち、原因が署名検証の失敗であるもの                          | エンドポイント, IP アドレス                                  |
+| RT 再利用検知                     | RT 受け入れの失敗のうち、原因が再利用検知であるもの                              | エンドポイント, RT の `sub`, `sid`, 提示された RT のハッシュ |
+| RT と AT/RCAT の sub の 不一致    | RT 受け入れの失敗のうち、原因が sub 不一致であるもの                             | エンドポイント, RT の `sub`, AT/RCAT の `sub`, `sid`         |
+| その他の RT 受け入れの失敗        |                                                                                  | エンドポイント, RT の `sub`, 原因                            |
+| AT 署名検証失敗                   | AT 受け入れの失敗のうち、原因が署名検証の失敗であるもの                          | エンドポイント, RT の `sub`/IP アドレス                      |
+| その他の AT 受け入れの失敗        |                                                                                  | エンドポイント, `sub`, 原因                                  |
+| 登録                              | <em>アテステーション結果受理 (登録)</em>の成功                                   | `sub`                                                        |
+| 認証                              | *アサーション結果受理*/*リカバリーコードによる認証*の成功                        | `sub`, `sid`                                                 |
+| 認証失敗                          | *アサーション結果受理*/*リカバリーコードによる認証*の失敗                        | IP アドレス, 原因                                            |
+| 凍結主体の認証/リフレッシュの試行 | *アサーション結果受理*/*リフレッシュ*の試行のうち、主体が凍結中であったもの      | `sub`                                                        |
+| リフレッシュ                      | *リフレッシュ*の成功                                                             | `sub`, `sid`                                                 |
+| リフレッシュ失敗                  | *リフレッシュ*の失敗                                                             | AT の `sub`, 原因                                            |
+| リフレッシュトークン失効          | *リフレッシュトークン失効*の成功のうち、実際に `rt:{sub}:{sid}` が削除されたもの | `sub`, `sid`                                                 |
+| リカバリーコードの消費            | `recovery_codes.used_at` の記録                                                  | `sub`, 更新された行数                                        |
+| リカバリーコードの再発行          | *リカバリーコード再発行*の成功                                                   | `sub`                                                        |
+| パスキー追加                      | <em>アテステーション結果受理 (パスキー追加)</em>の成功                           | `sub`                                                        |
+| パスキー失効                      | *パスキー失効*の成功                                                             | `sub`, `credential_id`                                       |
+| セッション破棄                    | *セッション破棄*/*全セッション破棄*の成功                                        | `sub`, `credential_id`, 破棄件数                             |
+| 鍵ローテーション                  |                                                                                  | 鍵 A の `kid`, 鍵 X の `kid`                                 |
 
 ## 付録 A. 前提
 
