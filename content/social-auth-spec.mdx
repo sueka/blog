@@ -472,7 +472,7 @@ flowchart
 
 #### レスポンス
 
-成功時は `200 OK` を返す。
+##### 成功時
 
 ~~~json
 {
@@ -521,7 +521,7 @@ flowchart
 
 #### レスポンス
 
-成功時は `201 Created` を返す。
+##### 成功時
 
 ~~~json
 {
@@ -559,7 +559,7 @@ flowchart
 
 #### レスポンス
 
-成功時は `200 OK` を返す。
+##### 成功時
 
 ~~~json
 {
@@ -615,7 +615,9 @@ flowchart
 
 #### レスポンス
 
-成功時は `200 OK` を返す。返却する認証トークンの `afr` は `"authenticator"` とする。
+##### 成功時
+
+返却する認証トークンの `afr` は `"authenticator"` とする。
 
 ~~~json
 {
@@ -639,8 +641,6 @@ GET /.well-known/jwks.json
 トークンの署名鍵の公開鍵の一覧を返す。
 
 #### レスポンス
-
-`200 OK` を返す。
 
 レスポンスは `Cache-Control` ヘッダーを含み、`Cache-Control` ヘッダーの値は設定可能とする。`Cache-Control` は `max-age` と `must-revalidate` を含み、`max-age` の値はリフレッシュトークンの有効期限を超えないものとする。
 
@@ -767,7 +767,9 @@ EXPIREAT rt_spent:{sub}:{sid} <old_rt_exp + 1m>
 
 #### レスポンス
 
-成功時は `200 OK` を返す。返却する認証トークンの `typ` は提示されたトークンと同じものとし、`afr` は `"refresh_token"` とする。
+##### 成功時
+
+返却する認証トークンの `typ` は提示されたトークンと同じものとし、`afr` は `"refresh_token"` とする。
 
 ~~~json
 {
@@ -817,7 +819,7 @@ flowchart
 
 #### レスポンス
 
-成功時は `200 OK` を返す。
+##### 成功時
 
 認証トークンとリフレッシュトークンの `sub` が一致する場合、リフレッシュトークンの Cookie は、クライアント側でも削除する。
 
@@ -891,7 +893,9 @@ AND revoked_at IS NULL;
 
 #### レスポンス
 
-成功時は `200 OK` を返す。返却するリカバリー認証トークンの `afr` は `"recovery_token"` とする。
+##### 成功時
+
+返却するリカバリー認証トークンの `afr` は `"recovery_token"` とする。
 
 ~~~json
 {
@@ -954,7 +958,7 @@ COMMIT;
 
 #### レスポンス
 
-成功時は `200 OK` を返す。
+##### 成功時
 
 ~~~json
 {
@@ -1005,7 +1009,7 @@ flowchart
 
 #### レスポンス
 
-成功時は `200 OK` を返す。
+##### 成功時
 
 ~~~json
 {
@@ -1017,8 +1021,6 @@ flowchart
   ]
 }
 ~~~
-
-失効済みのパスキーは一覧に含めない。
 
 失敗時は `400 Bad Request` または `401 Unauthorized` を返す。
 
@@ -1064,7 +1066,7 @@ flowchart
 
 #### レスポンス
 
-成功時は `200 OK` を返す。
+##### 成功時
 
 ~~~json
 {
@@ -1129,9 +1131,7 @@ flowchart
 
 #### レスポンス
 
-成功時は `201 Created` を返す。
-
-失敗時は `400 Bad Request`、`401 Unauthorized` または `403 Forbidden` を返す。
+##### 失敗時
 
 `exp` の期限切れによる場合
 :
@@ -1189,11 +1189,7 @@ flowchart
 
 #### レスポンス
 
-成功時は `204 No Content` を返す。
-
-{/* MARK: Reviewed Below */}
-
-失敗時は `400 Bad Request`、`401 Unauthorized`、`403 Forbidden` または `404 Not Found` を返す。
+##### 失敗時
 
 `exp` の期限切れによる場合
 :
@@ -1244,7 +1240,7 @@ flowchart
 
 #### レスポンス
 
-成功時は `200 OK` を返す。
+##### 成功時
 
 ~~~json
 {
@@ -1313,9 +1309,7 @@ flowchart
 
 #### レスポンス
 
-成功時は `204 No Content` を返す。
-
-失敗時は `400 Bad Request`、`401 Unauthorized` または `403 Forbidden` を返す。
+##### 失敗時
 
 `exp` の期限切れによる場合
 :
@@ -1371,9 +1365,7 @@ flowchart
 
 #### レスポンス
 
-成功時は `204 No Content` を返す。
-
-失敗時は `400 Bad Request`、`401 Unauthorized` または `403 Forbidden` を返す。
+##### 失敗時
 
 `exp` の期限切れによる場合
 :
