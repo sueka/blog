@@ -253,19 +253,34 @@ JWS は JWS Compact Serialization (RFC 7515) の形式とする。
 #### 受け入れフロー
 
 ~~~mermaid
-flowchart TD
-    N10([提示されたトークン])
-    N10 --> N20{署名検証}
+flowchart
+  N10([提示されたトークン])
+  N10 --> N20
+
+  subgraph SG1[署名検査]
+    N20{署名検証}
     N20 --> |失敗| ERR1([401 Unauthorized])
     N20 --> |成功| N30{alg が &quot;none&quot; でないか}
     N30 --> |&quot;none&quot;| ERR2([401 Unauthorized])
     N30 --> |&quot;none&quot; でない| N40{alg が署名アルゴリズムの名称と一致するか}
     N40 --> |不一致| ERR3([401 Unauthorized])
-    N40 --> |一致| N50{typ が AT/RCAT のものか}
+  end
+
+  N40 --> |一致| N50
+
+  subgraph SG2[typ 検査]
+    N50{typ が AT/RCAT のものか}
     N50 --> |AT/RCAT でない| ERR4([400 Bad Request])
-    N50 --> |AT/RCAT| N60{exp が期限内か}
+  end
+
+  N50 --> |AT/RCAT| N60
+
+  subgraph SG3[exp 検査]
+    N60{exp が期限内か}
     N60 --> |期限切れ| ERR5([401 Unauthorized])
-    N60 --> |期限内| N90([受け入れ済み AT])
+  end
+
+  N60 --> |期限内| N90([受け入れ済み AT])
 ~~~
 
 {/* { "id": "spec-refresh-token", "dependencies": ["spec-token-kinds", "spec-session-id"] } */}
@@ -294,31 +309,66 @@ flowchart TD
 #### 受け入れフロー
 
 ~~~mermaid
-flowchart TD
-    N10([提示されたトークン])
-    N10 --> N20{署名検証}
+flowchart
+  N10([提示されたトークン])
+  N10 --> N20
+
+  subgraph SG1[署名検査]
+    N20{署名検証}
     N20 --> |失敗| ERR1([403 Forbidden])
     N20 --> |成功| N30{alg が &quot;none&quot; でないか}
     N30 --> |&quot;none&quot;| ERR2([403 Forbidden])
     N30 --> |&quot;none&quot; でない| N40{alg が署名アルゴリズムの名称と一致するか}
     N40 --> |不一致| ERR3([403 Forbidden])
-    N40 --> |一致| N50{typ が RT のものか}
+  end
+
+  N40 --> |一致| N50
+
+  subgraph SG2[typ 検査]
+    N50{typ が RT のものか}
     N50 --> |RT でない| ERR4([403 Forbidden])
-    N50 --> |RT| N60{exp が期限内か}
+  end
+
+  N50 --> |RT| N60
+
+  subgraph SG3[exp 検査]
+    N60{exp が期限内か}
     N60 --> |期限切れ| ERR5([403 Forbidden])
-    N60 --> |期限内| N70[/"rt:{sub}:{sid} を取得"/]
+  end
+
+  N60 --> |期限内| N70
+
+  subgraph SG4[ハッシュ検査]
+    N70[/"rt:{sub}:{sid} を取得"/]
     N70 --> |存在しない| ERR6([403 Forbidden])
     N70 --> |存在する| N80{提示された RT のハッシュと一致するか}
-    N80 --> |不一致| N90{{"rt_spent:{sub}:{sid} から期限切れエントリを削除"}}
+  end
+
+  N80 --> |不一致| N90
+
+  subgraph SG5[再利用検知]
+    N90{{"rt_spent:{sub}:{sid} から期限切れエントリを削除"}}
     N90 --> N100{"提示された RT のハッシュが rt_spent:{sub}:{sid} に含まれないか"}
     N100 --> |含まれる| N110[/"rt:{sub}:{sid} と rt_spent:{sub}:{sid} を削除"/]
     N110 --> ERR7([403 Forbidden])
     N100 --> |含まれない| ERR8([403 Forbidden])
-    N80 --> |一致| N120{sub が AT と一致するか}
+  end
+
+  N80 --> |一致| N120
+
+  subgraph SG6[sub 検査]
+    N120{sub が AT と一致するか}
     N120 --> |不一致| ERR9([403 Forbidden])
-    N120 --> |一致| N130{iat が AT 以後か}
+  end
+
+  N120 --> |一致| N130
+
+  subgraph SG7[iat 検査]
+    N130{iat が AT 以後か}
     N130 --> |AT より前| ERR10([403 Forbidden])
-    N130 --> |AT 以後| N140([受け入れ済み RT])
+  end
+
+  N130 --> |AT 以後| N140([受け入れ済み RT])
 ~~~
 
 ## 5. 鍵ローテーション
@@ -409,15 +459,15 @@ POST /attestation/options
 #### 処理フロー
 
 ~~~mermaid
-flowchart TD
-    N10([POST /attestation/options 受信])
-    N10 --> N20[主体の ID を生成]
-    N20 --> N30[[CCO を構築]]
-    N30 --> |username/displayName が空| ERR1([400 Bad Request])
-    N30 --> |成功| N40[/登録状態と主体の ID をセッションストアに保存/]
-    N40 --> N50{{セッション ID を Set-Cookie に付加}}
-    N50 --> N60{{CCO を応答コンテントに付加}}
-    N60 --> N70([200 OK])
+flowchart
+  N10([POST /attestation/options 受信])
+  N10 --> N20[主体の ID を生成]
+  N20 --> N30[[CCO を構築]]
+  N30 --> |username/displayName が空| ERR1([400 Bad Request])
+  N30 --> |成功| N40[/登録状態と主体の ID をセッションストアに保存/]
+  N40 --> N50{{セッション ID を Set-Cookie に付加}}
+  N50 --> N60{{CCO を応答コンテントに付加}}
+  N60 --> N70([200 OK])
 ~~~
 
 #### レスポンス
@@ -455,15 +505,15 @@ POST /attestation/result
 #### 処理フロー
 
 ~~~mermaid
-flowchart TD
-    N10([POST /attestation/result 受信])
-    N10 --> N20[[受信したアテステーション署名の検証]]
-    N20 --> |失敗| ERR1([403 Forbidden])
-    N20 --> |成功| N25[(主体とパスキーを RDB に保存)]
-    N25 --> N30{{リカバリーコードを10個生成}}
-    N30 --> N35[("リカバリーコードのハッシュを RDB に保存")]
-    N35 --> N40{{リカバリーコードを応答コンテントに付加}}
-    N40 --> N50([201 Created])
+flowchart
+  N10([POST /attestation/result 受信])
+  N10 --> N20[[受信したアテステーション署名の検証]]
+  N20 --> |失敗| ERR1([403 Forbidden])
+  N20 --> |成功| N25[(主体とパスキーを RDB に保存)]
+  N25 --> N30{{リカバリーコードを10個生成}}
+  N30 --> N35[("リカバリーコードのハッシュを RDB に保存")]
+  N35 --> N40{{リカバリーコードを応答コンテントに付加}}
+  N40 --> N50([201 Created])
 ~~~
 
 主体、パスキー、リカバリーコードのハッシュの保存は原子的に行わなければならない。
@@ -498,18 +548,24 @@ POST /assertion/options
 #### 処理フロー
 
 ~~~mermaid
-flowchart TD
-    N10([POST /assertion/options 受信])
-    N10 --> N30[[CRO を構築]]
-    N30 --> N40[/認証状態をセッションストアに保存/]
-    N40 --> N50{{セッション ID を Set-Cookie に付加}}
-    N50 --> N60{{CRO を応答コンテントに付加}}
-    N60 --> N70([200 OK])
+flowchart
+  N10([POST /assertion/options 受信])
+  N10 --> N30[[CRO を構築]]
+  N30 --> N40[/認証状態をセッションストアに保存/]
+  N40 --> N50{{セッション ID を Set-Cookie に付加}}
+  N50 --> N60{{CRO を応答コンテントに付加}}
+  N60 --> N70([200 OK])
 ~~~
 
 #### レスポンス
 
 成功時は `200 OK` を返す。
+
+~~~json
+{
+  "publicKey": <PublicKeyCredentialRequestOptions>
+}
+~~~
 
 アサーションセッション ID は `Set-Cookie` ヘッダーで返す。
 
@@ -538,21 +594,21 @@ POST /assertion/result
 #### 処理フロー
 
 ~~~mermaid
-flowchart TD
-    N10([POST /assertion/result 受信])
-    N10 --> N20[[受信した認証アサーションの検証]]
-    N20 --> |失敗| ERR1([403 Forbidden])
-    N20 --> |成功| N30{パスキーが失効済みか}
-    N30 --> |失効済み| ERR2([403 Forbidden])
-    N30 --> |有効| N40{主体が凍結中か}
-    N40 --> |凍結中| ERR3([403 Forbidden])
-    N40 --> |正常| N50[sid を生成]
-    N50 --> N80["AT と RT を同時発行"]
-    N80 --> N90[/"RT の ハッシュを rt:{sub}:{sid} に保存"/]
-    N90 --> N95[/"(sid, credential_id) を sessions:{sub} に保存"/]
-    N95 --> N100{{AT を応答コンテントに付加}}
-    N100 --> N110{{RT を Set-Cookie に付加}}
-    N110 --> N120([200 OK])
+flowchart
+  N10([POST /assertion/result 受信])
+  N10 --> N20[[受信した認証アサーションの検証]]
+  N20 --> |失敗| ERR1([403 Forbidden])
+  N20 --> |成功| N30{パスキーが失効済みか}
+  N30 --> |失効済み| ERR2([403 Forbidden])
+  N30 --> |有効| N40{主体が凍結中か}
+  N40 --> |凍結中| ERR3([403 Forbidden])
+  N40 --> |正常| N50[sid を生成]
+  N50 --> N80["AT と RT を同時発行"]
+  N80 --> N90[/"RT の ハッシュを rt:{sub}:{sid} に保存"/]
+  N90 --> N95[/"(sid, credential_id) を sessions:{sub} に保存"/]
+  N95 --> N100{{AT を応答コンテントに付加}}
+  N100 --> N110{{RT を Set-Cookie に付加}}
+  N110 --> N120([200 OK])
 ~~~
 
 リフレッシュトークンのハッシュの保存とセッションの索引の記録は原子的に行う。
@@ -586,7 +642,7 @@ GET /.well-known/jwks.json
 
 `200 OK` を返す。
 
-レスポンスは `Cache-Control` ヘッダーを含み、`Cache-Control` の値は設定可能とする。`Cache-Control` は `max-age` と `must-revalidate` を含み、`max-age` の値はリフレッシュトークンの有効期限を超えないものとする。
+レスポンスは `Cache-Control` ヘッダーを含み、`Cache-Control` ヘッダーの値は設定可能とする。`Cache-Control` は `max-age` と `must-revalidate` を含み、`max-age` の値はリフレッシュトークンの有効期限を超えないものとする。
 
 応答コンテントは、*Active スロット*の公開鍵を表現する JWK と、削除可能日時を超えていない全ての *Retired スロット*の公開鍵を表現する JWK を含む JWK Set とする。同じ鍵を表現する JWK が重複して含まれていてもよい。各 JWK は `alg` パラメーターと `kid` パラメーターを含む。`kid` は JWK Thumbprint (base64url) である。
 
@@ -633,33 +689,33 @@ POST /refresh
 #### 処理フロー
 
 ~~~mermaid
-flowchart TD
-    N10([POST /refresh 受信])
-    N10 --> N20[["RT 受け入れ\n(署名, typ, exp, ハッシュ, 再利用検知, sub, iat)"]]
-    N20 --> N30[["AT/RCAT 受け入れ\n(署名, typ)"]]
-    N30 --> N40{typ が AT のものか RCAT のものか}
-    N40 --> |AT| N50{主体が凍結中か}
-    N50 --> |凍結中| ERR1([403 Forbidden])
-    N50 --> |正常| N60
-    N40 --> |RCAT| N60["新しい AT/RCAT と RT を同時発行"]
-    N60 --> N70
+flowchart
+  N10([POST /refresh 受信])
+  N10 --> N20[["RT 受け入れ\n(署名, typ, exp, ハッシュ, 再利用検知, sub, iat)"]]
+  N20 --> N30[["AT/RCAT 受け入れ\n(署名, typ)"]]
+  N30 --> N40{typ が AT のものか RCAT のものか}
+  N40 --> |AT| N50{主体が凍結中か}
+  N50 --> |凍結中| ERR1([403 Forbidden])
+  N50 --> |正常| N60
+  N40 --> |RCAT| N60["新しい AT/RCAT と RT を同時発行"]
+  N60 --> N70
 
-    subgraph SG1["現行トークンの差し替え"]
-        N70[/"rt:{sub}:{sid} を取得"/]
-        N70 --> N80{"RT 受け入れで取得したものと一致するか"}
-        N80 --> |不一致| ERR2([409 Conflict])
-        N80 --> |一致| N90
-        N90[/"発行した RT のハッシュを rt:{sub}:{sid} に記録"/]
-        N90 --> N100[/"消費した RT のハッシュを rt_spent:{sub}:{sid} に追加"/]
-        N100 --> N110[/"rt_spent:{sub}:{sid} の TTL を発行した RT の exp より1分長く設定"/]
-        N110 --> N120[/"sessions:{sub} の sid のフィールドの TTL を発行した RT の exp より1分長く設定"/]
-    end
+  subgraph SG1["現行トークンの差し替え"]
+    N70[/"rt:{sub}:{sid} を取得"/]
+    N70 --> N80{"RT 受け入れで取得したものと一致するか"}
+    N80 --> |不一致| ERR2([409 Conflict])
+    N80 --> |一致| N90
+    N90[/"発行した RT のハッシュを rt:{sub}:{sid} に記録"/]
+    N90 --> N100[/"消費した RT のハッシュを rt_spent:{sub}:{sid} に追加"/]
+    N100 --> N110[/"rt_spent:{sub}:{sid} の TTL を発行した RT の exp より1分長く設定"/]
+    N110 --> N120[/"sessions:{sub} の sid のフィールドの TTL を発行した RT の exp より1分長く設定"/]
+  end
 
-    N120 --> N130{競合が発生したか}
-    N130 --> |発生| ERR3([409 Conflict])
-    N130 --> |なし| N140{{発行した AT/RCAT を応答コンテントに付加}}
-    N140 --> N150{{発行した RT を Set-Cookie に付加}}
-    N150 --> N160([200 OK])
+  N120 --> N130{競合が発生したか}
+  N130 --> |発生| ERR3([409 Conflict])
+  N130 --> |なし| N140{{発行した AT/RCAT を応答コンテントに付加}}
+  N140 --> N150{{発行した RT を Set-Cookie に付加}}
+  N150 --> N160([200 OK])
 ~~~
 
 {/* { "id": "spec-refresh-at-role", "dependencies": ["spec-refresh-semantics"] } */}
@@ -744,14 +800,14 @@ POST /revoke
 #### 処理フロー
 
 ~~~mermaid
-flowchart TD
-    N10([POST /revoke 受信])
-    N10 --> N20[["RT 受け入れ\n(署名, ハッシュ, sub; ハッシュ不在/ハッシュ不一致/sub 不一致は 200)"]]
-    N20 --> N50[["AT/RCAT 受け入れ\n(署名, typ)"]]
-    N50 --> N65{"rt:{sub}:{sid} が提示された RT のハッシュと一致していたか"}
-    N65 --> |一致| N80[/"rt:{sub}:{sid} と rt_spent:{sub}:{sid} を削除"/]
-    N65 --> |不一致| N85([200 OK])
-    N80 --> N90([200 OK])
+flowchart
+  N10([POST /revoke 受信])
+  N10 --> N20[["RT 受け入れ\n(署名, ハッシュ, sub; ハッシュ不在/ハッシュ不一致/sub 不一致は 200)"]]
+  N20 --> N50[["AT/RCAT 受け入れ\n(署名, typ)"]]
+  N50 --> N65{"rt:{sub}:{sid} が提示された RT のハッシュと一致していたか"}
+  N65 --> |一致| N80[/"rt:{sub}:{sid} と rt_spent:{sub}:{sid} を削除"/]
+  N65 --> |不一致| N85([200 OK])
+  N80 --> N90([200 OK])
 ~~~
 
 {/* { "id": "spec-revoke-idempotency", "dependencies": ["spec-revoke", "spec-audit-events"] } */}
@@ -803,20 +859,20 @@ POST /recovery
 #### 処理フロー
 
 ~~~mermaid
-flowchart TD
-    N10([POST /recovery 受信])
-    N10 --> N15{recovery_code のパッドビットが0か}
-    N15 --> |0でない| ERR1([401 Unauthorized])
-    N15 --> |0| N20[(recovery_codes を recovery_code のハッシュで検索)]
-    N20 --> |存在しない| ERR2([401 Unauthorized])
-    N20 --> |存在する| N30[(未使用かつ有効なら used_at を記録)]
-    N30 --> |更新0行| ERR3([401 Unauthorized])
-    N30 --> |更新1行| N45[sid を生成]
-    N45 --> N50[RCAT と RT を発行]
-    N50 --> N55[/"発行した RT のハッシュを rt:{sub}:{sid} に保存"/]
-    N55 --> N60{{RCAT を応答コンテントに付加}}
-    N60 --> N70{{RT を Set-Cookie に付加}}
-    N70 --> N80([200 OK])
+flowchart
+  N10([POST /recovery 受信])
+  N10 --> N15{recovery_code のパッドビットが0か}
+  N15 --> |0でない| ERR1([401 Unauthorized])
+  N15 --> |0| N20[(recovery_codes を recovery_code のハッシュで検索)]
+  N20 --> |存在しない| ERR2([401 Unauthorized])
+  N20 --> |存在する| N30[(未使用かつ有効なら used_at を記録)]
+  N30 --> |更新0行| ERR3([401 Unauthorized])
+  N30 --> |更新1行| N45[sid を生成]
+  N45 --> N50[RCAT と RT を発行]
+  N50 --> N55[/"発行した RT のハッシュを rt:{sub}:{sid} に保存"/]
+  N55 --> N60{{RCAT を応答コンテントに付加}}
+  N60 --> N70{{RT を Set-Cookie に付加}}
+  N70 --> N80([200 OK])
 ~~~
 
 {/* { "id": "spec-recovery-code-trailing-bits", "dependencies": ["spec-recovery-code-format", "spec-recovery"] } */}
@@ -867,14 +923,14 @@ POST /recoveryCodes/reissue
 #### 処理フロー
 
 ~~~mermaid
-flowchart TD
-    N10([POST /recoveryCodes/reissue 受信])
-    N10 --> N20[["AT 受け入れ\n(署名, typ, exp)"]]
-    N20 --> N40[(未使用のリカバリーコードの失効日時を記録)]
-    N40 --> N50{{リカバリーコードを10個生成}}
-    N50 --> N60[(新しいリカバリーコードのハッシュを RDB に保存)]
-    N60 --> N70{{リカバリーコードを応答コンテントに付加}}
-    N70 --> N80([200 OK])
+flowchart
+  N10([POST /recoveryCodes/reissue 受信])
+  N10 --> N20[["AT 受け入れ\n(署名, typ, exp)"]]
+  N20 --> N40[(未使用のリカバリーコードの失効日時を記録)]
+  N40 --> N50{{リカバリーコードを10個生成}}
+  N50 --> N60[(新しいリカバリーコードのハッシュを RDB に保存)]
+  N60 --> N70{{リカバリーコードを応答コンテントに付加}}
+  N70 --> N80([200 OK])
 ~~~
 
 既存のリカバリーコードの失効 (失効日時の記録) と新しいリカバリーコードのハッシュの保存は原子的に行う。
@@ -939,12 +995,12 @@ GET /passkeys
 #### 処理フロー
 
 ~~~mermaid
-flowchart TD
-    N10([GET /passkeys 受信])
-    N10 --> N20[["AT 受け入れ\n(署名, typ, exp)"]]
-    N20 --> N40[(有効なパスキーを subject_id で検索)]
-    N40 --> N50{{一覧を応答コンテントに付加}}
-    N50 --> N60([200 OK])
+flowchart
+  N10([GET /passkeys 受信])
+  N10 --> N20[["AT 受け入れ\n(署名, typ, exp)"]]
+  N20 --> N40[(有効なパスキーを subject_id で検索)]
+  N40 --> N50{{一覧を応答コンテントに付加}}
+  N50 --> N60([200 OK])
 ~~~
 
 #### レスポンス
@@ -993,17 +1049,17 @@ POST /passkeys/attestation/options
 #### 処理フロー
 
 ~~~mermaid
-flowchart TD
-    N10([POST /passkeys/attestation/options 受信])
-    N10 --> N20[["AT 受け入れ\n(署名, typ, exp)"]]
-    N20 --> N30[[CCO を構築]]
-    N30 --> |username/displayName が空| ERR2([400 Bad Request])
-    N30 --> |成功| N25{afr が &quot;authenticator&quot; か}
-    N25 --> |authenticator でない| ERR1([403 Forbidden])
-    N25 --> |authenticator| N40[/登録状態と sub をセッションストアに保存/]
-    N40 --> N50{{セッション ID を Set-Cookie に付加}}
-    N50 --> N60{{CCO を応答コンテントに付加}}
-    N60 --> N70([200 OK])
+flowchart
+  N10([POST /passkeys/attestation/options 受信])
+  N10 --> N20[["AT 受け入れ\n(署名, typ, exp)"]]
+  N20 --> N30[[CCO を構築]]
+  N30 --> |username/displayName が空| ERR2([400 Bad Request])
+  N30 --> |成功| N25{afr が &quot;authenticator&quot; か}
+  N25 --> |authenticator でない| ERR1([403 Forbidden])
+  N25 --> |authenticator| N40[/登録状態と sub をセッションストアに保存/]
+  N40 --> N50{{セッション ID を Set-Cookie に付加}}
+  N50 --> N60{{CCO を応答コンテントに付加}}
+  N60 --> N70([200 OK])
 ~~~
 
 #### レスポンス
@@ -1059,16 +1115,16 @@ POST /passkeys/attestation/result
 #### 処理フロー
 
 ~~~mermaid
-flowchart TD
-    N10([POST /passkeys/attestation/result 受信])
-    N10 --> N20[["AT 受け入れ\n(署名, typ, exp)"]]
-    N20 --> N21[/登録状態と sub をセッションストアから取得/]
-    N21 --> N2{sub が AT と一致するか}
-    N2 --> |不一致| ERR0([403 Forbidden])
-    N2 --> |一致| N22[[受信したアテステーション署名の検証]]
-    N22 --> |失敗| ERR1([403 Forbidden])
-    N22 --> |成功| N25[(パスキーを RDB に保存)]
-    N25 --> N50([201 Created])
+flowchart
+  N10([POST /passkeys/attestation/result 受信])
+  N10 --> N20[["AT 受け入れ\n(署名, typ, exp)"]]
+  N20 --> N21[/登録状態と sub をセッションストアから取得/]
+  N21 --> N2{sub が AT と一致するか}
+  N2 --> |不一致| ERR0([403 Forbidden])
+  N2 --> |一致| N22[[受信したアテステーション署名の検証]]
+  N22 --> |失敗| ERR1([403 Forbidden])
+  N22 --> |成功| N25[(パスキーを RDB に保存)]
+  N25 --> N50([201 Created])
 ~~~
 
 #### レスポンス
@@ -1116,17 +1172,17 @@ POST /passkeys/revoke
 #### 処理フロー
 
 ~~~mermaid
-flowchart TD
-    N10([POST /passkeys/revoke 受信])
-    N10 --> N20[["AT 受け入れ\n(署名, typ, exp)"]]
-    N20 --> N40{subject_id と credential_id に一致する有効なパスキーが存在するか}
-    N40 --> |存在しない| ERR4([404 Not Found])
-    N40 --> |存在する| N45{当該主体に他の有効なパスキーが存在するか}
-    N45 --> |存在しない| ERR5([400 Bad Request])
-    N45 --> |存在する| N47{afr が &quot;authenticator&quot; か}
-    N47 --> |authenticator でない| ERR6([403 Forbidden])
-    N47 --> |authenticator| N50[(失効日時を記録)]
-    N50 --> N60([204 No Content])
+flowchart
+  N10([POST /passkeys/revoke 受信])
+  N10 --> N20[["AT 受け入れ\n(署名, typ, exp)"]]
+  N20 --> N40{subject_id と credential_id に一致する有効なパスキーが存在するか}
+  N40 --> |存在しない| ERR4([404 Not Found])
+  N40 --> |存在する| N45{当該主体に他の有効なパスキーが存在するか}
+  N45 --> |存在しない| ERR5([400 Bad Request])
+  N45 --> |存在する| N47{afr が &quot;authenticator&quot; か}
+  N47 --> |authenticator でない| ERR6([403 Forbidden])
+  N47 --> |authenticator| N50[(失効日時を記録)]
+  N50 --> N60([204 No Content])
 ~~~
 
 主体が持つ最後の1件のパスキーは失効させられない。
@@ -1174,14 +1230,14 @@ GET /sessions
 #### 処理フロー
 
 ~~~mermaid
-flowchart TD
-    N10([GET /sessions 受信])
-    N10 --> N20[["RT 受け入れ\n(署名, typ, exp, ハッシュ, sub)"]]
-    N20 --> N55[["AT 受け入れ\n(署名, typ, exp)"]]
-    N55 --> N60[/"sessions:{sub} の全フィールドを取得"/]
-    N60 --> N65[/"各 sid について rt:{sub}:{sid} が存在するものを選ぶ"/]
-    N65 --> N70{{一覧を応答コンテントに付加}}
-    N70 --> N80([200 OK])
+flowchart
+  N10([GET /sessions 受信])
+  N10 --> N20[["RT 受け入れ\n(署名, typ, exp, ハッシュ, sub)"]]
+  N20 --> N55[["AT 受け入れ\n(署名, typ, exp)"]]
+  N55 --> N60[/"sessions:{sub} の全フィールドを取得"/]
+  N60 --> N65[/"各 sid について rt:{sub}:{sid} が存在するものを選ぶ"/]
+  N65 --> N70{{一覧を応答コンテントに付加}}
+  N70 --> N80([200 OK])
 ~~~
 
 索引のフィールドのうち、`rt:{sub}:{sid}` が存在するセッションだけを一覧に含める。
@@ -1238,15 +1294,15 @@ POST /sessions/revoke
 #### 処理フロー
 
 ~~~mermaid
-flowchart TD
-    N10([POST /sessions/revoke 受信])
-    N10 --> N20[["RT 受け入れ\n(署名, typ, exp, ハッシュ, sub)"]]
-    N20 --> N40[["AT 受け入れ\n(署名, typ, exp)"]]
-    N40 --> N57{afr が &quot;authenticator&quot; か}
-    N57 --> |authenticator でない| ERR10([403 Forbidden])
-    N57 --> |authenticator| N60[/"sessions:{sub} の全フィールドを取得"/]
-    N60 --> N65[/"値が credential_id と一致し、sid が現在のものでないセッションの rt と rt_spent を削除"/]
-    N65 --> N70([204 No Content])
+flowchart
+  N10([POST /sessions/revoke 受信])
+  N10 --> N20[["RT 受け入れ\n(署名, typ, exp, ハッシュ, sub)"]]
+  N20 --> N40[["AT 受け入れ\n(署名, typ, exp)"]]
+  N40 --> N57{afr が &quot;authenticator&quot; か}
+  N57 --> |authenticator でない| ERR10([403 Forbidden])
+  N57 --> |authenticator| N60[/"sessions:{sub} の全フィールドを取得"/]
+  N60 --> N65[/"値が credential_id と一致し、sid が現在のものでないセッションの rt と rt_spent を削除"/]
+  N65 --> N70([204 No Content])
 ~~~
 
 セッションの破棄は冪等であり、原子性は求めない。破棄の対象がなくても、`204 No Content` を返す。リカバリーセッションは、索引に記録されていないので、破棄の対象にならない。
@@ -1296,15 +1352,15 @@ POST /sessions/revokeAll
 #### 処理フロー
 
 ~~~mermaid
-flowchart TD
-    N10([POST /sessions/revokeAll 受信])
-    N10 --> N20[["RT 受け入れ\n(署名, typ, exp, ハッシュ, sub)"]]
-    N20 --> N40[["AT 受け入れ\n(署名, typ, exp)"]]
-    N40 --> N57{afr が &quot;authenticator&quot; か}
-    N57 --> |authenticator でない| ERR10([403 Forbidden])
-    N57 --> |authenticator| N60[/"sessions:{sub} の全フィールドを取得"/]
-    N60 --> N65[/"sid が現在のものでない全てのセッションの rt と rt_spent を削除"/]
-    N65 --> N70([204 No Content])
+flowchart
+  N10([POST /sessions/revokeAll 受信])
+  N10 --> N20[["RT 受け入れ\n(署名, typ, exp, ハッシュ, sub)"]]
+  N20 --> N40[["AT 受け入れ\n(署名, typ, exp)"]]
+  N40 --> N57{afr が &quot;authenticator&quot; か}
+  N57 --> |authenticator でない| ERR10([403 Forbidden])
+  N57 --> |authenticator| N60[/"sessions:{sub} の全フィールドを取得"/]
+  N60 --> N65[/"sid が現在のものでない全てのセッションの rt と rt_spent を削除"/]
+  N65 --> N70([204 No Content])
 ~~~
 
 セッションの破棄は冪等であり、原子性は求めない。破棄の対象がなくても、`204 No Content` を返す。リカバリーセッションは、索引に記録されていないので、破棄の対象にならない。
